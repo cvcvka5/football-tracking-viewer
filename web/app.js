@@ -8,7 +8,7 @@ const cv=$('pitch'),cx=cv.getContext('2d'),sp=$('spark'),sx=sp.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EMBED=new URLSearchParams(location.search).has('embed');
 if(EMBED)document.documentElement.classList.add('embed');
-let MATCHES=[],MATCH='m2',PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
+let MATCHES=[],MATCH='m2',PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,showRuns=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
 let S=1,CW=0,CH=0,DPR=1,portrait=false,base=null,ctl=null,ctlg=null,img=null,sparkBuf=null;
 
 /* ---------- data prep ---------- */
@@ -46,7 +46,7 @@ async function build(raw){
   /* pitch control (see pitchcontrol.js) and the free-player check, one pass per frame */
   const N=ps.length,PC=window.PitchControl,GXY=GX*GY;
   const ctrlGrid=new Uint8Array(n*GXY),share=new Float32Array(n),box=new Float32Array(n);
-  const carrier=new Int8Array(n),freeAt=[],press=new Uint8Array(n);
+  const carrier=new Int8Array(n),freeAt=[],press=new Uint8Array(n),lineX=new Float32Array(n);
   const pl={n:N,x:new Float64Array(N),y:new Float64Array(N),vx:new Float64Array(N),vy:new Float64Array(N),team:new Uint8Array(N)};
   const g=new Float32Array(GXY);
   for(let q=0;q<N;q++)pl.team[q]=ps[q].team;
@@ -60,10 +60,19 @@ async function build(raw){
     const off=k*GXY;for(let i=0;i<GXY;i++)ctrlGrid[off+i]=Math.round(g[i]*255);
     const sm=PC.summarise(g,GX,GY,PW,PH,atk);share[k]=sm.share;box[k]=sm.box;
     const fp=PC.freePlayers(pl,ball.x[k],ball.y[k],atk);carrier[k]=fp.carrier;freeAt.push(fp.free);
+    lineX[k]=SH.offside(pl,atk,ball.x[k],PW).x;
     press[k]=window.Press.near(pl,ball.x[k],ball.y[k],1-atk,window.Press.RADIUS).count;
     for(let tm=0;tm<2;tm++){const sh=SH.teamShape(pl,tm,gk[tm],own[tm]);area[tm][k]=sh.area;line[tm][k]=sh.lineHeight;}
   }
   const events=raw.events.map(e=>({t:e[0],team:e[1]==='Home'?0:1,type:e[2],sub:e[3],from:e[4],to:e[5]}));
+  const runs=[];
+  for(let q=0;q<N;q++){
+    if(ps[q].team!==atk)continue;
+    for(const r of window.Runs.detect({x:ps[q].x,y:ps[q].y,vx:ps[q].vx,vy:ps[q].vy},ball,lineX,dt)){
+      const gx=Math.min(GX-1,Math.floor(ps[q].x[r.k1]/PW*GX)),gy=Math.min(GY-1,Math.floor(ps[q].y[r.k1]/PH*GY)),c=ctrlGrid[r.k1*GXY+gy*GX+gx]/255;
+      runs.push({q,...r,open:atk===0?c:1-c});
+    }
+  }
   const PO=window.PassOptions,passOpts=[];
   for(const e of events){
     if(e.type!=='PASS'||e.team!==atk)continue;
@@ -74,7 +83,7 @@ async function build(raw){
     passOpts.push({t:e.t,k:kk,car,played:r.played,best:r.best});
   }
   const passes=events.filter(e=>e.type==='PASS'&&e.team===atk&&e.t<GOAL_AT).length;
-  return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,player:raw.player,events,passes,passOpts,press,carrier,freeAt,gk,own,area,line};
+  return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,player:raw.player,events,passes,passOpts,runs,press,carrier,freeAt,gk,own,area,line};
 }
 function evText(e){
   const who=`Team ${e.team===0?'A':'B'} #${e.from}`,s=e.sub.toLowerCase().replace(/-/g,' ');
@@ -224,6 +233,15 @@ function draw(force){
       cx.setLineDash([S*.5,S*.5]);cx.strokeStyle='rgba(74,222,128,.8)';cx.beginPath();cx.moveTo(cx0,cy0);cx.lineTo(x1,y1);cx.stroke();cx.setLineDash([]);
       cx.beginPath();cx.arc(x1,y1,r*1.55,0,7);cx.strokeStyle='#4ade80';cx.lineWidth=Math.max(2,S*.3);cx.stroke();}
   }
+  if(showRuns){
+    for(const r of P.runs){
+      if(ki<r.k0||ki>r.k1+12)continue;
+      const o=P.ps[r.q],e=Math.min(ki,r.k1),[x0,y0]=pt(o.x[r.k0],o.y[r.k0]),[x1,y1]=pt(o.x[e],o.y[e]);
+      cx.strokeStyle=r.behind?'#22d3ee':'rgba(34,211,238,.9)';cx.lineWidth=Math.max(2.5,S*(r.behind?.5:.36));cx.setLineDash(r.behind?[]:[S*.5,S*.4]);
+      cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y1);cx.stroke();cx.setLineDash([]);
+      const a=Math.atan2(y1-y0,x1-x0),h=S*1.9;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x1-h*Math.cos(a-.45),y1-h*Math.sin(a-.45));cx.lineTo(x1-h*Math.cos(a+.45),y1-h*Math.sin(a+.45));cx.closePath();cx.fillStyle=cx.strokeStyle;cx.fill();
+    }
+  }
   if(showOpt){
     const po=P.passOpts.find(o=>t>=o.t&&t<o.t+1);
     if(po){
@@ -278,6 +296,8 @@ function hud(ki,ev){
     if(!po.best)extra=po.played&&po.played.score>0?` · forward value ${f(po.played)}`:' · no forward option was open';
     else if(po.played&&po.played.q===po.best.q)extra=` · best forward option (value ${f(po.best)})`;
     else extra=` · value ${po.played?f(po.played):'0.0'}; best forward option was ${pn(po.best.q)} (${f(po.best)})`;}
+  const run=showRuns&&P.runs.find(r=>ki>=r.k0&&ki<=r.k1+12);
+  if(run)extra+=` · #${P.ps[run.q].num} runs ${run.gain.toFixed(0)} m forward${run.behind?' in behind the line':''}, ${Math.round(run.open*100)}% open on arrival`;
   $('tick').textContent=(ev?evText(ev):'')+extra;
   const T=P.raw,mt=T.clock-GOAL_AT+t,rel=t-GOAL_AT;
   $('clock').textContent=`Half ${T.period}, ${Math.floor(mt/60)}:${String(Math.floor(mt%60)).padStart(2,'0')} · ${rel<0?(-rel).toFixed(1)+' s before the '+T.label.toLowerCase():'+'+rel.toFixed(1)+' s after the shot'}`;
@@ -375,6 +395,7 @@ const toggle=()=>{if(!P||rec)return;if(!playing&&t>=P.raw.dur-.01)t=0;setPlaying
 $('play').onclick=toggle;
 $('restart').onclick=()=>{if(!P||rec)return;t=0;setPlaying(true);draw(true);};
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+$('tRuns').onclick=e=>{showRuns=!showRuns;e.currentTarget.setAttribute('aria-pressed',String(showRuns));lastKi=-1;draw(true);};
 $('tOpt').onclick=e=>{showOpt=!showOpt;e.currentTarget.setAttribute('aria-pressed',String(showOpt));lastKi=-1;draw(true);};
 $('tBall').onclick=e=>{useBall=!useBall;e.currentTarget.setAttribute('aria-pressed',String(useBall));cache={};load(cur,t);};
 $('tCtrl').onclick=e=>{showCtrl=!showCtrl;e.currentTarget.setAttribute('aria-pressed',String(showCtrl));draw(true);};

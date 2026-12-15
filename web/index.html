@@ -66,6 +66,7 @@
     <div class="grp" role="group" aria-label="Display options">
       <button id="tCtrl" aria-pressed="true">Pitch control</button>
       <button id="tOpt" aria-pressed="true" title="At each pass, compare it with the best open forward option. A rule of thumb: control of the spot times metres gained.">Pass options</button>
+      <button id="tRuns" aria-pressed="true" title="Forward runs of attackers without the ball: at least 5 m/s for 1 s, 8 m gained. Solid: a run in behind the offside line.">Runs</button>
       <button id="tBall" aria-pressed="false" title="Let the ball's travel time matter. Experimental: see docs/model-fit.md">Ball-aware</button>
       <button id="tFree" aria-pressed="true">Free players</button>
       <button id="tShape" aria-pressed="false">Team shape</button>
@@ -82,6 +83,7 @@
     <p>Data: Metrica Sports open sample data, Sample Games 1 and 2 (anonymised, 25 Hz tracking, shown at 12.5 Hz). Every play is flipped so the team in focus (the scorer, shooter, pass-maker or ball-winner) attacks the same goal: the right side on wide screens, the top on phones.</p>
     <p>Pitch control is a simplified time-to-intercept model. Each player keeps moving for 0.7 s, then runs straight to a point at 5 m/s, and a team's arrival time is its fastest player's. The chance a team controls the point comes from the gap between the two arrival times. Strong colour means a clear advantage, no colour means it's contested. By default it ignores the ball; the Ball-aware button lets the ball's travel time matter. Neither version is clearly better at predicting real passes in these two matches (1,517 passes, see docs/model-fit.md), so treat it as a rough guide.</p>
     <p>A teammate counts as free when his team controls the ground he stands on with at least 60% probability, no defender is within 2.5 m of the straight pass line from the player on the ball, and the pass is under 35 m.</p>
+    <p>Runs are forward sprints without the ball (at least 5 m/s for 1 s, 8 m gained, within 45 degrees of straight at goal). A solid arrow is a run from level with or behind the offside line to beyond it. "Open on arrival" is the attackers' pitch control where the run ended.</p>
     <p>Pass options compare each pass with the best open forward option at that moment. The value is the attackers' control of the spot times the metres gained towards goal. It is a rule of thumb, it ignores what happened next, and it is not a judgement of the passer.</p>
   </footer>
 </main>
@@ -89,6 +91,7 @@
 <script src="lib/shape.js"></script>
 <script src="lib/options.js"></script>
 <script src="lib/press.js"></script>
+<script src="lib/runs.js"></script>
 <script src="app.js"></script>
 <script src="match.js"></script>
 </body>

@@ -60,7 +60,7 @@ footer a{color:var(--focus)}
 .pinfo{margin:.4rem 0;padding:.5rem .7rem;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,.08);font-size:.9rem}
 
 /* ?embed=1: just the pitch and the controls, for an iframe */
-.embed h1,.embed .sub,.embed footer,.embed #kinds,.embed #plays,.embed .chartrow,.embed #tShape,.embed #tOff,.embed #tBall,.embed #tOpt,.embed #share{display:none}
+.embed h1,.embed .sub,.embed footer,.embed #kinds,.embed #plays,.embed .chartrow,.embed #tShape,.embed #tOff,.embed #tBall,.embed #tOpt,.embed #tRuns,.embed #share{display:none}
 .embed .wrap{padding:6px;max-width:none}
 
 /* reserve the space before the script sizes things, so nothing jumps when the data arrives */
