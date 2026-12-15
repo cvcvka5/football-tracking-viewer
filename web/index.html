@@ -6,12 +6,12 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <meta name="theme-color" content="#0b1020">
-<title>Goal Build-Ups: Tracking Data Viewer</title>
-<meta name="claude:search" content="Animated top-down football pitch viewer. Pick one of four goals and watch all 22 players and the ball move in the 16 seconds before the shot, with fading trails, a pitch-control overlay, free-for-a-pass markers and a penalty-box control chart. Dark theme with blue circles and orange squares for the two teams. Similar to a football tracking-data or pitch-control analytics dashboard.">
-<meta name="description" content="Animated player-tracking viewer for four goals from open football tracking data, with pitch control, free-player markers and penalty-box control.">
+<title>Football tracking data viewer</title>
+<meta name="claude:search" content="Animated top-down football pitch viewer for open tracking data. 61 plays from one match (goals, shots, box entries, balls won): all 22 players and the ball for the 16 seconds before each, with pitch control, free-player markers, pass options, team shape, offside line and per-player physical stats. Dark theme, blue circles and orange squares for the two teams.">
+<meta name="description" content="Animated player-tracking viewer for 61 plays from open football tracking data, with pitch control, free-player markers, pass options and team shape.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Goal build-ups from player tracking data">
-<meta property="og:description" content="Watch all 22 players and the ball in the 16 seconds before four goals, with a pitch-control overlay and free-player markers. Built on open Metrica tracking data.">
+<meta property="og:title" content="Football tracking data viewer">
+<meta property="og:description" content="Watch all 22 players and the ball in the 16 seconds before goals, shots, box entries and balls won, with a pitch-control overlay. Built on open Metrica tracking data.">
 <meta property="og:image" content="https://cvcvka5.github.io/football-tracking-viewer/og-image.png">
 <meta property="og:url" content="https://cvcvka5.github.io/football-tracking-viewer/">
 <meta name="twitter:card" content="summary_large_image">
@@ -69,10 +69,11 @@
 
   <footer>
     <p>Source code and data pipeline: <a href="https://github.com/cvcvka5/football-tracking-viewer">github.com/cvcvka5/football-tracking-viewer</a></p>
-    <p>Space plays or pauses, the left and right arrow keys jump one second, and tapping the pitch also plays or pauses.</p>
+    <p>Space plays or pauses, the left and right arrow keys jump one second, and tapping empty grass plays or pauses. Tap a player for his whole-match distance, top speed and sprints.</p>
     <p>Data: Metrica Sports open sample data, Sample Game 2 (anonymised, 25 Hz tracking, shown at 12.5 Hz). Every play is flipped so the team in focus (the scorer, shooter, pass-maker or ball-winner) attacks the same goal: the right side on wide screens, the top on phones.</p>
-    <p>Pitch control is a simplified time-to-intercept model. Each player keeps moving for 0.7 s, then runs straight to a point at 5 m/s, and a team's arrival time is its fastest player's. The chance a team controls the point comes from the gap between the two arrival times. Strong colour means a clear advantage, no colour means it's contested. It ignores the ball, player quality and fatigue, so it's a rough guide.</p>
-    <p>A teammate counts as free when his team controls the ground he stands on with at least 60% probability no defender is within 2.5 m of the straight pass line from the player on the ball, and the pass is under 35 m.</p>
+    <p>Pitch control is a simplified time-to-intercept model. Each player keeps moving for 0.7 s, then runs straight to a point at 5 m/s, and a team's arrival time is its fastest player's. The chance a team controls the point comes from the gap between the two arrival times. Strong colour means a clear advantage, no colour means it's contested. By default it ignores the ball; the Ball-aware button lets the ball's travel time matter. Neither version is clearly better at predicting real passes in this match (818 passes, see docs/model-fit.md), so treat it as a rough guide.</p>
+    <p>A teammate counts as free when his team controls the ground he stands on with at least 60% probability, no defender is within 2.5 m of the straight pass line from the player on the ball, and the pass is under 35 m.</p>
+    <p>Pass options compare each pass with the best open forward option at that moment. The value is the attackers' control of the spot times the metres gained towards goal. It is a rule of thumb, it ignores what happened next, and it is not a judgement of the passer.</p>
   </footer>
 </main>
 <script src="lib/pitchcontrol.js"></script>

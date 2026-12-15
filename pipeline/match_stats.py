@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_plays import GAME, load_tracking, shirt  # noqa: E402
+from build_plays import add_data_args, file_prefix, game_dir_from, load_tracking, shirt  # noqa: E402
 
 PW, PH, HZ = 105.0, 68.0, 25
 SMOOTH = 5            # frames either side: 0.4 s window in total for the speed estimate
@@ -54,10 +54,10 @@ def player_stats(xy: np.ndarray) -> dict | None:
 
 
 def match_stats(game_dir: Path) -> dict:
-    prefix = game_dir / f"{GAME}_RawTrackingData_"
+    prefix = file_prefix(game_dir)
     out: dict = {}
     for side in ("Home", "Away"):
-        _, tracks = load_tracking(Path(f"{prefix}{side}_Team.csv"))
+        _, tracks = load_tracking(Path(f"{prefix}RawTrackingData_{side}_Team.csv"))
         out[side] = {}
         for name, xy in tracks.items():
             if name == "Ball":
@@ -70,10 +70,10 @@ def match_stats(game_dir: Path) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--data-dir", type=Path, default=Path(".cache/metrica-sample-data"))
+    add_data_args(ap)
     ap.add_argument("--out", type=Path, default=Path("web/match-stats.json"))
     a = ap.parse_args()
-    stats = match_stats(a.data_dir / "data" / GAME)
+    stats = match_stats(game_dir_from(a))
     a.out.write_text(json.dumps(stats, separators=(",", ":")) + "\n")
     print({k: len(v) for k, v in stats.items()}, "players")
 

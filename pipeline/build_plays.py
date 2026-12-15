@@ -37,6 +37,29 @@ KINDS = {"goal": "g", "shot": "s", "box": "b", "turnover": "t"}
 LABELS = {"goal": "GOAL", "shot": "SHOT", "box": "BOX ENTRY", "turnover": "BALL WON"}
 
 
+def file_prefix(game_dir: Path) -> str:
+    """Path prefix of the Metrica files in a game folder, e.g. '<dir>/Sample_Game_2_'. Found from the file names."""
+    hits = sorted(Path(game_dir).glob("*RawTrackingData_Home_Team.csv"))
+    if not hits:
+        raise SystemExit(f"No *RawTrackingData_Home_Team.csv in {game_dir}. Expected Metrica's open-data CSV layout.")
+    return str(hits[0])[: -len("RawTrackingData_Home_Team.csv")]
+
+
+def game_dir_from(args) -> Path:
+    """The folder holding one game's CSV files: --game-dir if given, else the cloned sample data."""
+    if getattr(args, "game_dir", None):
+        return args.game_dir
+    return ensure_data(args.data_dir) / "data" / GAME
+
+
+def add_data_args(ap) -> None:
+    ap.add_argument("--data-dir", type=Path, default=Path(".cache/metrica-sample-data"),
+                    help="where the Metrica sample data is (cloned if missing)")
+    ap.add_argument("--game-dir", type=Path, default=None,
+                    help="your own game: a folder with <name>_RawTrackingData_Home_Team.csv, ..._Away_Team.csv and "
+                         "<name>_RawEventsData.csv (Metrica open-data layout). Overrides --data-dir.")
+
+
 def ensure_data(data_dir: Path) -> Path:
     """Return the sample-data checkout, cloning it first if it isn't there."""
     if (data_dir / "data" / GAME).is_dir():
@@ -172,7 +195,7 @@ def build_play(spec: dict, time_s, home, away, events: pd.DataFrame, dirs) -> di
 
 
 def build_plays(game_dir: Path) -> list[dict]:
-    prefix = game_dir / f"{GAME}_"
+    prefix = file_prefix(game_dir)
     time_s, home = load_tracking(Path(f"{prefix}RawTrackingData_Home_Team.csv"))
     _, away = load_tracking(Path(f"{prefix}RawTrackingData_Away_Team.csv"))
     events = pd.read_csv(f"{prefix}RawEventsData.csv")
@@ -208,12 +231,11 @@ def write_json(plays: list[dict], out: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data-dir", type=Path, default=Path(".cache/metrica-sample-data"))
+    add_data_args(ap)
     ap.add_argument("--out", type=Path, default=Path("web/plays.json"))
     args = ap.parse_args()
 
-    root = ensure_data(args.data_dir)
-    plays = build_plays(root / "data" / GAME)
+    plays = build_plays(game_dir_from(args))
     if not plays:
         sys.exit("No plays produced.")
     write_json(plays, args.out)

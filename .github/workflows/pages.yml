@@ -29,8 +29,43 @@ jobs:
       - run: pip install -r requirements.txt pytest
       - run: pytest -q
 
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt pytest playwright Pillow
+      - run: playwright install --with-deps chromium
+      - name: Build play data
+        run: python pipeline/build_plays.py --out web/plays.json
+      - name: End-to-end tests
+        run: pytest -q tests/e2e
+      - name: Lighthouse
+        run: |
+          python -m http.server 8000 --directory web &
+          sleep 2
+          npx -y lighthouse http://localhost:8000/index.html --quiet --output=json --output-path=lh.json \
+            --only-categories=performance,accessibility,best-practices,seo \
+            --chrome-flags="--headless=new --no-sandbox" \
+            --chrome-path="$(python -c 'from playwright.sync_api import sync_playwright as s; p=s().start(); print(p.chromium.executable_path); p.stop()')"
+          python - <<'PY'
+          import json
+          cats = json.load(open("lh.json"))["categories"]
+          scores = {k: round(v["score"] * 100) for k, v in cats.items()}
+          print(scores)
+          floor = {"performance": 85, "accessibility": 95, "best-practices": 95, "seo": 95}
+          bad = {k: scores[k] for k in floor if scores[k] < floor[k]}
+          assert not bad, f"Lighthouse below the floor {floor}: {bad}"
+          PY
+
   deploy:
-    needs: test
+    needs: [test, browser]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -41,9 +76,12 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt playwright Pillow
+      - run: playwright install --with-deps chromium
       - name: Build play data from the open Metrica sample data
         run: python pipeline/build_plays.py --out web/plays.json
+      - name: Share pages, social images and MP4 clips for the goals
+        run: python pipeline/render_assets.py --kinds goal --clips
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

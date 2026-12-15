@@ -6,6 +6,8 @@ const COL={a:tok('--a'),aFill:tok('--a-fill'),b:tok('--b'),onB:tok('--on-b'),tur
 const $=id=>document.getElementById(id);
 const cv=$('pitch'),cx=cv.getContext('2d'),sp=$('spark'),sx=sp.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EMBED=new URLSearchParams(location.search).has('embed');
+if(EMBED)document.documentElement.classList.add('embed');
 let PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
 let S=1,CW=0,CH=0,DPR=1,portrait=false,base=null,ctl=null,ctlg=null,img=null,sparkBuf=null;
 
@@ -22,7 +24,7 @@ function fill(a){
   for(let k=prev+1;k<n;k++)a[k]=a[prev];
   return a;
 }
-function build(raw){
+async function build(raw){
   const n=raw.n,dt=raw.dur/(n-1);
   const flip=raw.flip;
   const f=v=>v==null?null:(flip?1-v:v);
@@ -52,6 +54,7 @@ function build(raw){
   const gk=[SH.keeperIndex(meanX,pl.team,0,own[0]),SH.keeperIndex(meanX,pl.team,1,own[1])];
   const area=[new Float32Array(n),new Float32Array(n)],line=[new Float32Array(n),new Float32Array(n)];
   for(let k=0;k<n;k++){
+    if(k%20===19)await new Promise(r=>setTimeout(r)); /* let the page paint and respond while a play builds */
     for(let q=0;q<N;q++){pl.x[q]=ps[q].x[k];pl.y[q]=ps[q].y[k];pl.vx[q]=ps[q].vx[k];pl.vy[q]=ps[q].vy[k];}
     PC.controlGrid(pl,GX,GY,PW,PH,g,null,useBall?[ball.x[k],ball.y[k]]:null);
     const off=k*GXY;for(let i=0;i<GXY;i++)ctrlGrid[off+i]=Math.round(g[i]*255);
@@ -242,9 +245,13 @@ function draw(force){
   cx.beginPath();cx.arc(bX,bY,Math.max(4*DPR,S*.6),0,7);cx.fillStyle='#fff';cx.fill();cx.strokeStyle='#000';cx.lineWidth=DPR;cx.stroke();
   if(t>=GOAL_AT+.1){cx.fillStyle='rgba(255,255,255,.92)';cx.font=`800 ${Math.round(Math.min(CW,CH)*(P.raw.label.length>6?.08:.12))}px system-ui,sans-serif`;
     cx.fillText(P.raw.label,CW/2,CH*(portrait?.5:.14));}
-  if(rec){const fs=Math.round(CH*(portrait?.026:.05));cx.fillStyle='rgba(11,16,32,.72)';cx.fillRect(0,CH-fs*1.9,CW,fs*1.9);
-    cx.fillStyle='#fff';cx.font=`600 ${fs}px system-ui,sans-serif`;cx.textAlign='left';cx.textBaseline='middle';
-    cx.fillText(`${PLAYS[cur].label} · Team ${PLAYS[cur].team==='Home'?'A':'B'} #${PLAYS[cur].player} · cvcvka5.github.io/football-tracking-viewer`,fs*.7,CH-fs*.95);cx.textAlign='center';}
+  if(rec){const cap=`${PLAYS[cur].label} · Team ${PLAYS[cur].team==='Home'?'A':'B'} #${PLAYS[cur].player} · cvcvka5.github.io/football-tracking-viewer`;
+    let fs=Math.round(CH*(portrait?.026:.05));
+    cx.font=`600 ${fs}px system-ui,sans-serif`;
+    while(fs>8&&cx.measureText(cap).width>CW-fs*1.4){fs--;cx.font=`600 ${fs}px system-ui,sans-serif`;}
+    cx.fillStyle='rgba(11,16,32,.72)';cx.fillRect(0,CH-fs*1.9,CW,fs*1.9);
+    cx.fillStyle='#fff';cx.textAlign='left';cx.textBaseline='middle';
+    cx.fillText(cap,fs*.7,CH-fs*.95);cx.textAlign='center';}
   drawSpark(k);
   if(force||ki!==lastKi){lastKi=ki;hud(ki,ev);}
   $('scrub').value=Math.round(t/P.raw.dur*1000);
@@ -289,7 +296,7 @@ async function load(i,t0){
   if(meta.kind!==filterKind){filterKind=meta.kind;renderList();}
   cur=i;markList();
   let nb;
-  try{nb=cache[meta.id]||(cache[meta.id]=build(await fetchPlay(meta.id)));}
+  try{nb=cache[meta.id]||(cache[meta.id]=await build(await fetchPlay(meta.id)));}
   catch(e){if(seq===loadSeq)showError('This play could not be loaded.');return;}
   if(seq!==loadSeq)return;
   $('status').hidden=true;P=nb;
@@ -309,7 +316,8 @@ function init(){
     const h=new URLSearchParams(location.hash.slice(1)),tt=h.get('t');
     let i=PLAYS.findIndex(x=>x.id===h.get('p'));
     if(i<0&&h.get('g'))i=PLAYS.findIndex(x=>x.id==='g'+String(h.get('g')).padStart(2,'0')); /* old links: #g=3 */
-    load(i>=0?i:0,tt!=null&&tt!==''?parseFloat(tt):null);requestAnimationFrame(loop);
+    if(i<0)i=Math.max(0,PLAYS.findIndex(x=>x.kind==='goal'));
+    load(i,tt!=null&&tt!==''?parseFloat(tt):null);requestAnimationFrame(loop);
   }).catch(()=>showError('Could not load the match data. Check your connection and try again.'));
 }
 function setupUI(){
@@ -342,7 +350,6 @@ function loop(now){
 }
 const toggle=()=>{if(!P||rec)return;if(!playing&&t>=P.raw.dur-.01)t=0;setPlaying(!playing);if(!playing){draw(true);syncHash();}};
 $('play').onclick=toggle;
-cv.onclick=toggle;
 $('restart').onclick=()=>{if(!P||rec)return;t=0;setPlaying(true);draw(true);};
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
 $('tOpt').onclick=e=>{showOpt=!showOpt;e.currentTarget.setAttribute('aria-pressed',String(showOpt));lastKi=-1;draw(true);};
@@ -420,6 +427,7 @@ $('pitch').addEventListener('click',e=>{
   const k=Math.max(0,Math.min(P.n-1,Math.round(t/P.dt)));
   let best=null,bd=Math.max(18*DPR,S*3);
   for(const p of P.ps){const [x,y]=pt(p.x[k],p.y[k]),d=Math.hypot(x-X,y-Y);if(d<bd){bd=d;best=p;}}
-  showPlayer(best&&!(picked===best)?best:null);
+  if(!best){toggle();return;}
+  showPlayer(picked&&picked.team===best.team&&picked.num===best.num?null:best);
 });
 fetch('match-stats.json').then(r=>r.ok?r.json():null).then(d=>{MSTATS=d;if(picked)showPlayer(picked);}).catch(()=>{});

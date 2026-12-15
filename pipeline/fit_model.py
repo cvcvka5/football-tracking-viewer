@@ -25,7 +25,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pitch_control as pc  # noqa: E402
-from build_plays import GAME, load_tracking  # noqa: E402
+from build_plays import add_data_args, file_prefix, game_dir_from, load_tracking  # noqa: E402
 
 GRID = {
     "react": [0.0, 0.3, 0.7, 1.0],
@@ -45,7 +45,7 @@ def player_arrays(tracks: dict[str, np.ndarray]):
 
 
 def build_dataset(game_dir: Path) -> dict:
-    prefix = game_dir / f"{GAME}_"
+    prefix = file_prefix(game_dir)
     _, home = load_tracking(Path(f"{prefix}RawTrackingData_Home_Team.csv"))
     _, away = load_tracking(Path(f"{prefix}RawTrackingData_Away_Team.csv"))
     frames = pd.read_csv(f"{prefix}RawTrackingData_Home_Team.csv", header=None, skiprows=3, usecols=[1])[1].to_numpy()
@@ -194,12 +194,12 @@ def candidates_one(d, variant, prm):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data-dir", type=Path, default=Path(".cache/metrica-sample-data"))
+    add_data_args(ap)
     ap.add_argument("--model-out", type=Path, default=Path("web/model.json"))
     ap.add_argument("--report-out", type=Path, default=Path("docs/model-fit.md"))
     args = ap.parse_args()
 
-    d = build_dataset(args.data_dir / "data" / GAME)
+    d = build_dataset(game_dir_from(args))
     n, failed = len(d["y"]), int((d["y"] == 0).sum())
     print(f"{n} passes, {failed} intercepted ({failed / n:.1%})")
     folds = []
