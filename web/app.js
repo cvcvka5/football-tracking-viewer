@@ -6,7 +6,7 @@ const COL={a:tok('--a'),aFill:tok('--a-fill'),b:tok('--b'),onB:tok('--on-b'),tur
 const $=id=>document.getElementById(id);
 const cv=$('pitch'),cx=cv.getContext('2d'),sp=$('spark'),sx=sp.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let PLAYS=[],cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
+let PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
 let S=1,CW=0,CH=0,DPR=1,portrait=false,base=null,ctl=null,ctlg=null,img=null,sparkBuf=null;
 
 /* ---------- data prep ---------- */
@@ -231,6 +231,7 @@ function draw(force){
   cx.font=`700 ${Math.round(r*.95)}px system-ui,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
   for(const p of P.ps){
     const [X,Y]=pt(lerp(p.x,k),lerp(p.y,k)),sh=p.team===P.atk&&p.num===P.player;
+    if(picked&&picked.team===p.team&&picked.num===p.num){cx.beginPath();cx.arc(X,Y,r*1.9,0,7);cx.strokeStyle='#fbbf24';cx.lineWidth=2.5*DPR;cx.stroke();}
     cx.beginPath();
     if(p.team===0)cx.arc(X,Y,r,0,7);else cx.roundRect(X-r,Y-r,2*r,2*r,r*.3);
     cx.fillStyle=p.team===0?COL.aFill:COL.b;cx.fill();
@@ -398,3 +399,27 @@ document.addEventListener('keydown',e=>{
 let lastW=0;
 new ResizeObserver(()=>{const w=Math.round(cv.parentElement.getBoundingClientRect().width);if(w&&w!==lastW){lastW=w;if(PLAYS.length)resize();}}).observe(cv.parentElement);
 init();
+
+
+/* ---------- click a player: physical stats for the whole match (pipeline/match_stats.py) ---------- */
+function showPlayer(p){
+  const box=$('pinfo');
+  if(!p){box.hidden=true;picked=null;return;}
+  picked=p;
+  const st=MSTATS&&MSTATS[p.team===0?'Home':'Away'];
+  const m=st&&st[p.num],side=p.team===0?'A':'B';
+  box.hidden=false;
+  box.textContent=m?`Team ${side} #${p.num}: ${m.distance_km} km in ${m.minutes} min, top speed ${m.top_speed_kmh} km/h, `
+    +`${m.sprints} sprints (${m.sprint_s} s above 25 km/h). Whole match, from the tracking data.`
+    :`Team ${side} #${p.num}: no whole-match stats for this player.`;
+  draw(true);
+}
+$('pitch').addEventListener('click',e=>{
+  if(!P)return;
+  const r=$('pitch').getBoundingClientRect(),X=(e.clientX-r.left)*(CW/r.width),Y=(e.clientY-r.top)*(CH/r.height);
+  const k=Math.max(0,Math.min(P.n-1,Math.round(t/P.dt)));
+  let best=null,bd=Math.max(18*DPR,S*3);
+  for(const p of P.ps){const [x,y]=pt(p.x[k],p.y[k]),d=Math.hypot(x-X,y-Y);if(d<bd){bd=d;best=p;}}
+  showPlayer(best&&!(picked===best)?best:null);
+});
+fetch('match-stats.json').then(r=>r.ok?r.json():null).then(d=>{MSTATS=d;if(picked)showPlayer(picked);}).catch(()=>{});

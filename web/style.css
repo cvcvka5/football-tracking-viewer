@@ -56,3 +56,5 @@ footer a{color:var(--focus)}
 .kinds{margin:0 0 8px}
 .kinds button{min-height:40px}
 #plays{max-height:210px;overflow:auto;padding:2px}
+
+.pinfo{margin:.4rem 0;padding:.5rem .7rem;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,.08);font-size:.9rem}
