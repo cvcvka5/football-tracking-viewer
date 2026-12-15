@@ -1,9 +1,9 @@
 """Render share pages, social images and MP4 clips from the built site, using a headless browser.
 
 For every selected play this writes, under the web folder:
-  share/<id>/index.html   a tiny page with Open Graph tags for that play that forwards to the viewer
-  og/<id>.png             1200x630 social image from the viewer's own canvas
-  clips/<id>.mp4          the play as an H.264 video, 25 fps, with the caption bar (only with --clips)
+  share/<match>/<id>/index.html   a tiny page with Open Graph tags for that play that forwards to the viewer
+  og/<match>/<id>.png             1200x630 social image from the viewer's own canvas
+  clips/<match>/<id>.mp4          the play as an H.264 video, 25 fps, with the caption bar (only with --clips)
 
 The viewer draws every frame from its clock, so the script steps the clock instead of recording in real time.
 Needs: playwright (and a Chromium it can launch), ffmpeg, Pillow. Run after build_plays.py.
@@ -51,9 +51,9 @@ def og_image(png: bytes, out: Path) -> None:
 
 def share_page(meta: dict, base: str, out: Path) -> None:
     side = "A" if meta["team"] == "Home" else "B"
-    title = f"{meta['label'].title()} · Team {side} #{meta['player']} · {meta['clock_text']}"
+    title = f"{meta['label'].title()} · Team {side} #{meta['player']} · {meta['clock_text']} · {meta['match_name']}"
     desc = "Watch the 16 seconds before it with all 22 players, pitch control and free-player markers."
-    url = f"{base}/#p={meta['id']}"
+    url = f"{base}/#m={meta['match']}&p={meta['id']}"
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -62,8 +62,8 @@ def share_page(meta: dict, base: str, out: Path) -> None:
 <meta property="og:type" content="website">
 <meta property="og:title" content="{html.escape(title)}">
 <meta property="og:description" content="{html.escape(desc)}">
-<meta property="og:image" content="{base}/og/{meta['id']}.png">
-<meta property="og:url" content="{base}/share/{meta['id']}/">
+<meta property="og:image" content="{base}/og/{meta['match']}/{meta['id']}.png">
+<meta property="og:url" content="{base}/share/{meta['match']}/{meta['id']}/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{url}">
 <meta http-equiv="refresh" content="0; url={url}">
@@ -76,7 +76,11 @@ def share_page(meta: dict, base: str, out: Path) -> None:
 def render(web: Path, kinds: set[str], clips: bool, base: str, chrome: str | None = None) -> int:
     from playwright.sync_api import sync_playwright
 
-    plays = [p for p in json.loads((web / "plays.json").read_text()) if p["kind"] in kinds]
+    plays = []
+    for m in json.loads((web / "data" / "matches.json").read_text()):
+        for p in json.loads((web / "data" / m["id"] / "plays.json").read_text()):
+            if p["kind"] in kinds:
+                plays.append({**p, "match": m["id"], "match_name": m["name"]})
     srv, port = serve(web)
     done = 0
     try:
@@ -86,15 +90,15 @@ def render(web: Path, kinds: set[str], clips: bool, base: str, chrome: str | Non
             for meta in plays:
                 page = browser.new_page(viewport={"width": 1000, "height": 900})   # fresh page: hash changes don't reload
                 page.on("pageerror", lambda e: errors.append(str(e)))
-                page.goto(f"http://127.0.0.1:{port}/index.html?embed=1#p={meta['id']}")
-                page.wait_for_function("typeof P !== 'undefined' && P && P.raw && P.raw.id === %s" % json.dumps(meta["id"]), timeout=30000)
+                page.goto(f"http://127.0.0.1:{port}/index.html?embed=1#m={meta['match']}&p={meta['id']}")
+                page.wait_for_function("typeof P !== 'undefined' && P && P.raw && MATCH === %s && P.raw.id === %s" % (json.dumps(meta["match"]), json.dumps(meta["id"])), timeout=30000)
                 page.evaluate("setPlaying(false)")
                 dur = page.evaluate("P.raw.dur")
                 goal_at = page.evaluate("GOAL_AT")
                 page.evaluate(f"t={goal_at - 0.5}; draw(true)")
                 meta["clock_text"] = f"{int(meta['clock'] // 60)}'"
-                og_image(page.locator("#pitch").screenshot(), web / "og" / f"{meta['id']}.png")
-                share_page(meta, base, web / "share" / meta["id"] / "index.html")
+                og_image(page.locator("#pitch").screenshot(), web / "og" / meta["match"] / f"{meta['id']}.png")
+                share_page(meta, base, web / "share" / meta["match"] / meta["id"] / "index.html")
                 if clips:
                     page.evaluate("rec={mr:{stop(){}},hold:1e15}")   # makes the viewer draw its caption bar
                     with tempfile.TemporaryDirectory() as tmp:
@@ -103,7 +107,7 @@ def render(web: Path, kinds: set[str], clips: bool, base: str, chrome: str | Non
                             page.evaluate(f"t={i / FPS}; draw(true)")
                             data = page.evaluate("$('pitch').toDataURL('image/jpeg', 0.92)").split(",", 1)[1]
                             (Path(tmp) / f"f{i:05d}.jpg").write_bytes(base64.b64decode(data))
-                        out = web / "clips" / f"{meta['id']}.mp4"
+                        out = web / "clips" / meta["match"] / f"{meta['id']}.mp4"
                         out.parent.mkdir(parents=True, exist_ok=True)
                         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i",
                                         str(Path(tmp) / "f%05d.jpg"), "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",

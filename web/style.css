@@ -68,3 +68,6 @@ footer a{color:var(--focus)}
 @media (max-width:599px){#pitch{aspect-ratio:68/105}}
 .kinds{min-height:42px}
 #plays{min-height:62px}
+.matchpick{display:inline-flex;gap:8px;align-items:center;margin:0 0 8px;color:var(--mute);font-size:.9rem}
+.matchpick select{background:#121a33;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
+.embed .matchpick{display:none}

@@ -1,7 +1,7 @@
 .PHONY: data serve test e2e
 
 data:
-	python pipeline/build_plays.py
+	python pipeline/build_all.py
 
 serve: data
 	python -m http.server 8000 --directory web

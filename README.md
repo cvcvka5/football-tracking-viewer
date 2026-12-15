@@ -21,7 +21,7 @@ That builds the play data and serves the page on http://localhost:8000. The firs
 
 ## What the page does
 
-The match has 61 plays: 4 goals, 14 shots, 12 box entries and 31 balls won high up the pitch. Each one is its own small JSON file that loads when you pick it. Every play is flipped so the team in focus attacks the same goal.
+There are two matches (Metrica sample games 1 and 2), picked from a selector. Game 2 has 61 plays: 4 goals, 14 shots, 12 box entries and 31 balls won high up the pitch. Game 1 has 55. Game 3 comes in a different format (EPTS tracking and JSON events) and is not read. Each one is its own small JSON file that loads when you pick it. Every play is flipped so the team in focus attacks the same goal.
 
 - Pitch control tint, with an optional ball-aware version.
 - Free players: green rings for teammates who were open for a pass.
@@ -29,21 +29,21 @@ The match has 61 plays: 4 goals, 14 shots, 12 box entries and 31 balls won high 
 - Team shape: convex hull, width, depth and defensive line height, with charts for compactness and line height. The offside line can be drawn too.
 - Event ticks on the chart. Click the chart to jump to a moment or snap to an event.
 - Click a player for his whole-match distance, top speed and sprints.
-- Copy link stores the play and the second in the URL, for example `#p=g03&t=13.2`. Save clip records the pitch in the browser (MP4 in Chrome, WebM elsewhere).
+- Copy link stores the play and the second in the URL, for example `#m=m2&p=g03&t=13.2`. Save clip records the pitch in the browser (MP4 in Chrome, WebM elsewhere).
 
 To embed it, use an iframe with `?embed=1`, which hides everything except the pitch and the basic controls:
 
 ```html
-<iframe src="https://cvcvka5.github.io/football-tracking-viewer/?embed=1#p=g03" width="800" height="560" loading="lazy" title="Football tracking viewer"></iframe>
+<iframe src="https://cvcvka5.github.io/football-tracking-viewer/?embed=1#m=m2&p=g03" width="800" height="560" loading="lazy" title="Football tracking viewer"></iframe>
 ```
 
-Each goal also has a share page with its own social image, for example `/share/g03/`, so a link to it shows a picture of the play. The same build writes an MP4 of every goal into `/clips/`.
+Each goal also has a share page with its own social image, for example `/share/m2/g03/`, so a link to it shows a picture of the play. The same build writes an MP4 of every goal into `/clips/`.
 
 ## The model
 
 Pitch control is in `web/lib/pitchcontrol.js`. Each player keeps moving for 0.7 s, then runs straight to the point at 5 m/s, and a team's arrival time at a point is its fastest player's. The chance that a team controls the point is a logistic function of the gap between the two arrival times. The ball-aware option follows Spearman's idea more closely: the ball takes time to reach the point, and from then on each team gains control at a rate that depends on how early it arrives.
 
-I checked both on real passes. `pipeline/fit_model.py` takes the 818 passes in this match whose outcome is clear (95 were intercepted), computes the passing team's control of the spot the ball was sent to, and tests how well that predicts completion. Constants are fitted on one half and scored on the other. The result is in `docs/model-fit.md`, and it is not impressive: no variant beats a base-rate guess with confidence, all the intervals include zero, and the best-fitting constants sit on the edge of the search grid, which means the data cannot pin them down. So the viewer keeps the round physical numbers (0.7 s, 5 m/s), and the percentages are a rough guide, not a measurement.
+I checked both on real passes. `pipeline/fit_model.py` takes the 1,517 passes in the two matches whose outcome is clear (218 were intercepted), computes the passing team's control of the spot the ball was sent to, and tests how well that predicts completion. Constants are fitted on one match and scored on the other, in both directions. The result is in `docs/model-fit.md`, and it is not impressive: no variant beats a base-rate guess with confidence, all the intervals include zero, and the best-fitting constants sit on the edge of the search grid, which means the data cannot pin them down. So the viewer keeps the round physical numbers (0.7 s, 5 m/s), and the percentages are a rough guide, not a measurement.
 
 A teammate counts as free when his team controls the ground he stands on with at least 60% probability, no defender is within 2.5 m of the straight line from the ball carrier to him, and the pass is under 35 m. The ball carrier is the attacker nearest the ball, if he is within 3 m of it.
 
@@ -54,7 +54,7 @@ A teammate counts as free when his team controls the ground he stands on with at
 `pip install -e .` adds a `football-tracking` command:
 
 ```bash
-football-tracking build --game-dir path/to/your/game   # plays.json and one file per play
+football-tracking build --game-dir path/to/your/game   # plays.json and one file per play (without --game-dir: python pipeline/build_all.py builds both sample matches)
 football-tracking stats --game-dir path/to/your/game   # whole-match physical stats
 football-tracking fit   --game-dir path/to/your/game   # how well pitch control predicts passes
 football-tracking render --kinds goal --clips          # share pages, social images and MP4s (needs the render extra)
@@ -69,7 +69,7 @@ Physical stats use positions over a 0.4 s window. Speeds above 11 m/s are treate
 
 ## Limits
 
-The model ignores player quality, fatigue and acceleration, and "free" is a geometric rule, not a prediction that the pass would have worked. This is one anonymised match, so none of it says anything general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem and this project does not touch it.
+The model ignores player quality, fatigue and acceleration, and "free" is a geometric rule, not a prediction that the pass would have worked. This is two anonymised matches, so none of it says anything general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem and this project does not touch it.
 
 ## Data
 

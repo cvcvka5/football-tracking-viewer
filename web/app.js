@@ -8,7 +8,7 @@ const cv=$('pitch'),cx=cv.getContext('2d'),sp=$('spark'),sx=sp.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EMBED=new URLSearchParams(location.search).has('embed');
 if(EMBED)document.documentElement.classList.add('embed');
-let PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
+let MATCHES=[],MATCH='m2',PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
 let S=1,CW=0,CH=0,DPR=1,portrait=false,base=null,ctl=null,ctlg=null,img=null,sparkBuf=null;
 
 /* ---------- data prep ---------- */
@@ -287,7 +287,7 @@ const KIND_NAMES={goal:'Goals',shot:'Shots',box:'Box entries',turnover:'Balls wo
 let filterKind='goal',rawCache={},loadSeq=0;
 async function fetchPlay(id){
   if(rawCache[id])return rawCache[id];
-  const r=await fetch('plays/'+id+'.json');if(!r.ok)throw new Error(r.status);
+  const r=await fetch(`data/${MATCH}/plays/${id}.json`);if(!r.ok)throw new Error(r.status);
   return rawCache[id]=await r.json();
 }
 async function load(i,t0){
@@ -308,12 +308,32 @@ async function load(i,t0){
   buildSpark();draw(true);syncHash();
 }
 function showError(m){$('statusText').textContent=m;$('retry').hidden=false;$('status').hidden=false;}
+async function loadMatch(mid){
+  const r=await fetch(`data/${mid}/plays.json`);if(!r.ok)throw new Error(r.status);
+  const d=await r.json();if(!Array.isArray(d)||!d.length)throw new Error('empty');
+  MATCH=mid;PLAYS=d;cache={};rawCache={};MSTATS=null;picked=null;$('pinfo').hidden=true;
+  fetch(`data/${mid}/match-stats.json`).then(r=>r.ok?r.json():null).then(x=>{if(MATCH===mid)MSTATS=x;}).catch(()=>{});
+  setupUI();
+}
+function setupMatchPicker(){
+  const sel=$('match');sel.textContent='';
+  for(const m of MATCHES){const o=document.createElement('option');o.value=m.id;o.textContent=m.name;sel.appendChild(o);}
+  sel.value=MATCH;sel.hidden=MATCHES.length<2;
+  sel.onchange=async()=>{
+    try{await loadMatch(sel.value);}catch(e){showError('Could not load that match.');return;}
+    filterKind='goal';renderList();load(Math.max(0,PLAYS.findIndex(x=>x.kind==='goal')));
+  };
+}
 function init(){
   $('status').hidden=false;$('statusText').textContent='Loading match data…';$('retry').hidden=true;
-  fetch('plays.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{
-    if(!Array.isArray(d)||!d.length)throw new Error('empty');
-    PLAYS=d;cache={};rawCache={};setupUI();resize();
+  fetch('data/matches.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(async list=>{
+    if(!Array.isArray(list)||!list.length)throw new Error('empty');
+    MATCHES=list;
     const h=new URLSearchParams(location.hash.slice(1)),tt=h.get('t');
+    /* links without m= are from before there were several matches: they point at sample game 2 */
+    const wanted=h.get('m')||(h.get('p')||h.get('g')?'m2':null);
+    await loadMatch(MATCHES.some(m=>m.id===wanted)?wanted:(MATCHES.find(m=>m.id==='m2')||MATCHES[0]).id);
+    setupMatchPicker();resize();
     let i=PLAYS.findIndex(x=>x.id===h.get('p'));
     if(i<0&&h.get('g'))i=PLAYS.findIndex(x=>x.id==='g'+String(h.get('g')).padStart(2,'0')); /* old links: #g=3 */
     if(i<0)i=Math.max(0,PLAYS.findIndex(x=>x.kind==='goal'));
@@ -371,8 +391,9 @@ $('tTrail').onclick=e=>{showTrail=!showTrail;e.currentTarget.setAttribute('aria-
 $('scrub').oninput=e=>{if(!P)return;t=e.target.value/1000*P.raw.dur;draw(true);};
 $('scrub').onchange=syncHash;
 $('retry').onclick=init;
-function shareUrl(){return location.href.split('#')[0]+'#p='+PLAYS[cur].id+'&t='+t.toFixed(1);}
-function syncHash(){if(P)history.replaceState(null,'','#p='+PLAYS[cur].id+'&t='+t.toFixed(1));}
+function hashFor(){return `#m=${MATCH}&p=${PLAYS[cur].id}&t=${t.toFixed(1)}`;}
+function shareUrl(){return location.href.split('#')[0]+hashFor();}
+function syncHash(){if(P)history.replaceState(null,'',hashFor());}
 $('share').onclick=async()=>{
   if(!P)return;const u=shareUrl(),b=$('share');
   try{await navigator.clipboard.writeText(u);b.textContent='Link copied';}
@@ -430,4 +451,4 @@ $('pitch').addEventListener('click',e=>{
   if(!best){toggle();return;}
   showPlayer(picked&&picked.team===best.team&&picked.num===best.num?null:best);
 });
-fetch('match-stats.json').then(r=>r.ok?r.json():null).then(d=>{MSTATS=d;if(picked)showPlayer(picked);}).catch(()=>{});
+

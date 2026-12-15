@@ -8,7 +8,7 @@ is a PASS or SHOT by the same team. Anything else (a challenge, the ball going o
 
 Each model variant gives a control value c per pass. A one-feature logistic regression turns logit(c) into
 P(completed). Variants are compared by log-loss against a base-rate model, with two folds: fit on the first
-half and test on the second, then the reverse. Writes web/model.json and docs/model-fit.md.
+match and test on the other, then the reverse (one match only: halves). Writes web/model.json and docs/model-fit.md.
 
 Usage: python pipeline/fit_model.py [--data-dir path/to/sample-data]
 """
@@ -25,7 +25,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pitch_control as pc  # noqa: E402
-from build_plays import add_data_args, file_prefix, game_dir_from, load_tracking  # noqa: E402
+from build_plays import add_data_args, ensure_data, file_prefix, load_tracking  # noqa: E402
 
 GRID = {
     "react": [0.0, 0.3, 0.7, 1.0],
@@ -199,15 +199,31 @@ def main() -> None:
     ap.add_argument("--report-out", type=Path, default=Path("docs/model-fit.md"))
     args = ap.parse_args()
 
-    d = build_dataset(game_dir_from(args))
+    root = args.game_dir or Path(args.data_dir)
+    if args.game_dir:
+        dirs = [args.game_dir]
+    else:
+        from build_all import MATCHES
+        root = ensure_data(args.data_dir)
+        dirs = [root / "data" / folder for _, _, folder in MATCHES]
+    parts = [build_dataset(g) for g in dirs]
+    width = max(p["X"].shape[1] for p in parts)
+    for p in parts:                                   # matches have different squad sizes: pad with absent players
+        for k in ("X", "Y", "VX", "VY", "alive", "team"):
+            a = np.asarray(p[k])
+            p[k] = np.pad(a, ((0, 0), (0, width - a.shape[1])), constant_values=0)
+    d = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+    # one fold per match when there are several, else the two halves
+    d["group"] = np.concatenate([np.full(len(p["y"]), i + 1) for i, p in enumerate(parts)]) if len(parts) > 1 else d["period"]
+    groups = sorted(set(d["group"].tolist()))
     n, failed = len(d["y"]), int((d["y"] == 0).sum())
     print(f"{n} passes, {failed} intercepted ({failed / n:.1%})")
     folds = []
-    for held in (1, 2):
-        test = np.where(d["period"] == held)[0]
-        train = np.where(d["period"] != held)[0]
+    for held in groups:
+        test = np.where(d["group"] == held)[0]
+        train = np.where(d["group"] != held)[0]
         folds.append((held, len(test), evaluate(d, train, test)))
-        print(f"fold: test on half {held}", {k: round(v[0], 4) for k, v in folds[-1][2].items()})
+        print(f"fold: test on {'match' if len(parts) > 1 else 'half'} {held}", {k: round(v[0], 4) for k, v in folds[-1][2].items()})
     models = ["base rate", "nearest player", "instant", "ball"]
     cv = {m: sum(f[1] * f[2][m][0] for f in folds) / sum(f[1] for f in folds) for m in models}
     print("cross-validated log-loss:", {k: round(v, 4) for k, v in cv.items()})
@@ -241,10 +257,10 @@ def main() -> None:
     args.report_out.parent.mkdir(exist_ok=True)
     args.report_out.write_text(f"""# How well does pitch control predict passes?
 
-Data: {n} passes in Sample Game 2 with a clear outcome, {failed} of them intercepted ({failed / n:.1%}).
+Data: {n} passes in {len(parts)} match{'es' if len(parts) > 1 else ''} with a clear outcome, {failed} of them intercepted ({failed / n:.1%}).
 Each model gives the passing team's control of the spot the ball was sent to, at the moment of the pass.
 Control goes through a two-parameter logistic regression to predict whether the pass was completed.
-Constants are fitted on one half of the match and scored on the other half, then the halves are swapped.
+Constants are fitted on all but one {'match' if len(parts) > 1 else 'half'} and scored on the one left out, for each in turn.
 
 | model | log-loss (lower is better) | gain over base rate | 95% interval of the gain |
 |---|---|---|---|

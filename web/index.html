@@ -7,8 +7,8 @@
 <link rel="icon" href="data:,">
 <meta name="theme-color" content="#0b1020">
 <title>Football tracking data viewer</title>
-<meta name="claude:search" content="Animated top-down football pitch viewer for open tracking data. 61 plays from one match (goals, shots, box entries, balls won): all 22 players and the ball for the 16 seconds before each, with pitch control, free-player markers, pass options, team shape, offside line and per-player physical stats. Dark theme, blue circles and orange squares for the two teams.">
-<meta name="description" content="Animated player-tracking viewer for 61 plays from open football tracking data, with pitch control, free-player markers, pass options and team shape.">
+<meta name="claude:search" content="Animated top-down football pitch viewer for open tracking data. plays from two matches (goals, shots, box entries, balls won): all 22 players and the ball for the 16 seconds before each, with pitch control, free-player markers, pass options, team shape, offside line and per-player physical stats. Dark theme, blue circles and orange squares for the two teams.">
+<meta name="description" content="Animated player-tracking viewer for plays from open football tracking data, with pitch control, free-player markers, pass options and team shape.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Football tracking data viewer">
 <meta property="og:description" content="Watch all 22 players and the ball in the 16 seconds before goals, shots, box entries and balls won, with a pitch-control overlay. Built on open Metrica tracking data.">
@@ -22,6 +22,7 @@
   <h1>Football tracking data viewer</h1>
   <p class="sub">Pick a play and watch the 16 seconds before it: a goal, a shot, a pass into the box or a ball won high up the pitch. The tint shows which team would probably win the race to each patch of grass, and green rings mark teammates who were free for a pass.</p>
 
+  <label class="matchpick">Match <select id="match" hidden aria-label="Match"></select></label>
   <div class="row kinds" id="kinds" role="group" aria-label="Kind of play"></div>
   <div class="plays" id="plays" role="group" aria-label="Choose a play"></div>
 
@@ -70,7 +71,7 @@
   <footer>
     <p>Source code and data pipeline: <a href="https://github.com/cvcvka5/football-tracking-viewer">github.com/cvcvka5/football-tracking-viewer</a></p>
     <p>Space plays or pauses, the left and right arrow keys jump one second, and tapping empty grass plays or pauses. Tap a player for his whole-match distance, top speed and sprints.</p>
-    <p>Data: Metrica Sports open sample data, Sample Game 2 (anonymised, 25 Hz tracking, shown at 12.5 Hz). Every play is flipped so the team in focus (the scorer, shooter, pass-maker or ball-winner) attacks the same goal: the right side on wide screens, the top on phones.</p>
+    <p>Data: Metrica Sports open sample data, Sample Games 1 and 2 (anonymised, 25 Hz tracking, shown at 12.5 Hz). Every play is flipped so the team in focus (the scorer, shooter, pass-maker or ball-winner) attacks the same goal: the right side on wide screens, the top on phones.</p>
     <p>Pitch control is a simplified time-to-intercept model. Each player keeps moving for 0.7 s, then runs straight to a point at 5 m/s, and a team's arrival time is its fastest player's. The chance a team controls the point comes from the gap between the two arrival times. Strong colour means a clear advantage, no colour means it's contested. By default it ignores the ball; the Ball-aware button lets the ball's travel time matter. Neither version is clearly better at predicting real passes in this match (818 passes, see docs/model-fit.md), so treat it as a rough guide.</p>
     <p>A teammate counts as free when his team controls the ground he stands on with at least 60% probability, no defender is within 2.5 m of the straight pass line from the player on the ball, and the pass is under 35 m.</p>
     <p>Pass options compare each pass with the best open forward option at that moment. The value is the attackers' control of the spot times the metres gained towards goal. It is a rule of thumb, it ignores what happened next, and it is not a judgement of the passer.</p>

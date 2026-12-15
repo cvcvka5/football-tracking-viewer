@@ -1,4 +1,4 @@
-"""End-to-end checks in a real browser. Needs web/plays.json (python pipeline/build_plays.py) and Playwright.
+"""End-to-end checks in a real browser. Needs web/data (python pipeline/build_all.py) and Playwright.
 
 Set CHROME=/path/to/chrome to use an installed browser, otherwise Playwright's own Chromium is used.
 """
@@ -13,7 +13,7 @@ import pytest
 playwright = pytest.importorskip("playwright.sync_api")
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "web"
-pytestmark = pytest.mark.skipif(not (WEB / "plays.json").exists(), reason="run pipeline/build_plays.py first")
+pytestmark = pytest.mark.skipif(not (WEB / "data" / "matches.json").exists(), reason="run pipeline/build_plays.py first")
 
 
 @pytest.fixture(scope="module")
@@ -59,6 +59,7 @@ def test_loads_the_first_goal_with_four_kind_filters(page, site):
     assert page.locator("#kinds button").count() == 4
     assert page.evaluate("P.raw.kind") == "goal"
     assert page.evaluate("PLAYS.length") >= 40
+    assert page.evaluate("MATCHES.length") == 2
 
 
 def test_switching_kind_and_play(page, site):
@@ -92,7 +93,7 @@ def test_share_link_round_trips(page, site):
     assert page.evaluate("P.raw.id") == "g03"
     assert abs(page.evaluate("t") - 7.5) < 0.2
     page.evaluate("t = 4; shareUrl = shareUrl")
-    assert "#p=g03&t=4.0" in page.evaluate("shareUrl()")
+    assert "#m=m2&p=g03&t=4.0" in page.evaluate("shareUrl()")
 
 
 def test_clicking_a_player_shows_match_stats(page, site):
@@ -124,3 +125,16 @@ def test_embed_mode_hides_the_page_chrome(page, site):
 def test_a_play_with_a_bad_id_does_not_crash(page, site):
     page.goto(site + "/index.html#p=nope")
     page.wait_for_function("typeof P !== 'undefined' && P && P.raw", timeout=15000)
+
+
+def test_switching_match_loads_that_matchs_plays(page, site):
+    ready(page, site + "/index.html")
+    page.select_option("#match", "m1")
+    page.wait_for_function("location.hash.includes('m=m1') && P && P.raw.team !== undefined && P === cache[PLAYS[cur].id]")
+    assert page.locator("#kinds button").first.inner_text().startswith("Goals (2)")
+    assert "m=m1" in page.evaluate("location.hash")
+
+
+def test_old_links_without_a_match_open_sample_game_2(page, site):
+    ready(page, site + "/index.html#p=g03&t=3")
+    assert page.evaluate("MATCH") == "m2"

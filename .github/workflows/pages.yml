@@ -43,7 +43,7 @@ jobs:
       - run: pip install -r requirements.txt pytest playwright Pillow
       - run: playwright install --with-deps chromium
       - name: Build play data
-        run: python pipeline/build_plays.py --out web/plays.json
+        run: python pipeline/build_all.py
       - name: End-to-end tests
         run: pytest -q tests/e2e
       - name: Lighthouse
@@ -80,7 +80,7 @@ jobs:
       - run: playwright install --with-deps chromium
       - run: sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Build play data from the open Metrica sample data
-        run: python pipeline/build_plays.py --out web/plays.json
+        run: python pipeline/build_all.py
       - name: Share pages, social images and MP4 clips for the goals
         run: python pipeline/render_assets.py --kinds goal --clips
       - uses: actions/configure-pages@v5
