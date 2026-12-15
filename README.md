@@ -2,7 +2,7 @@
 
 [![Deploy](https://github.com/cvcvka5/football-tracking-viewer/actions/workflows/pages.yml/badge.svg)](https://github.com/cvcvka5/football-tracking-viewer/actions/workflows/pages.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Watch the 16 seconds before a goal on a top-down pitch. All 22 players and the ball come from open tracking data, drawn with fading trails and a tint that shows which team could get to each patch of grass first.
+Watch the 16 seconds before a goal on a top-down pitch. All 22 players and the ball come from open tracking data. A pitch-control tint shows which team would probably win the race to each patch of grass, and green rings mark teammates who were free for a pass while the ball carrier looked for one.
 
 ![Demo of a build-up to a goal](docs/demo.gif)
 
@@ -23,7 +23,9 @@ That builds `web/plays.json` and serves the page on http://localhost:8000. The f
 python pipeline/build_plays.py --data-dir path/to/sample-data --out web/plays.json
 ```
 
-`make test` runs the tests.
+`make test` runs the tests. They need Python and, for the check that the browser model matches the NumPy one, Node 18 or newer (that test is skipped without it).
+
+The page also does three things for sharing. Copy link stores the goal and the second you paused on in the URL, for example `#g=3&t=13.2`. Save clip records the pitch as a video, with a caption, in the browser: MP4 where the browser can encode it (Chrome does), WebM otherwise. The free-player markers can be switched off.
 
 ## What's in here
 
@@ -31,7 +33,11 @@ python pipeline/build_plays.py --data-dir path/to/sample-data --out web/plays.js
 
 `web/index.html` is the viewer: a single file with no build step and no dependencies. It flips every play so the scoring team attacks the same goal, fills short gaps in the tracking by linear interpolation, and draws on a canvas. On a phone the pitch turns vertical so the shirt numbers stay readable.
 
-The tint is a crude space-control model. Each player is projected half a second ahead along their current velocity, and a patch of pitch goes to whichever team has the nearest projected player. The chart under the pitch follows how much of the penalty box the scoring team holds.
+The tint is a simplified pitch-control model, in `web/pitchcontrol.js`. Each player keeps moving for 0.7 s, then runs straight to the point at 5 m/s, and a team's arrival time at a point is its fastest player's. The chance that a team controls the point is a logistic function of the gap between the two arrival times, so a strong colour means a clear advantage and no colour means it's contested. The chart under the pitch follows how much of the penalty box the scoring team holds.
+
+A teammate counts as free when his team controls the ground he stands on with at least 60% probability, no defender is within 2.5 m of the straight line from the ball carrier to him, and the pass is under 35 m. The ball carrier is the attacker nearest the ball, if he is within 3 m of it.
+
+`pipeline/pitch_control.py` is a NumPy version of the same model. It isn't used to build the page. The tests compare the two, so a change to the browser maths that breaks the model fails CI.
 
 On a phone the pitch turns vertical:
 
@@ -39,7 +45,7 @@ On a phone the pitch turns vertical:
 
 ## Limits
 
-The model ignores the ball, player quality and fatigue, so don't read much into the percentages. A proper pitch-control model such as Spearman's would do better. The data is one anonymised match and four goals, which says nothing general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem, and this project doesn't touch it.
+The model ignores the ball, player quality, fatigue and acceleration, and its constants (0.7 s, 5 m/s, a 0.7 s logistic scale) are round numbers I picked, not values fitted to data. Spearman's model integrates control over time and is fitted properly, so don't read much into the percentages. "Free" is a geometric rule, not a prediction that the pass would have worked. The data is one anonymised match and four goals, which says nothing general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem, and this project doesn't touch it.
 
 ## Data
 
