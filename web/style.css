@@ -85,3 +85,10 @@ footer a{color:var(--focus)}
 #qmsg{min-height:1.3em;margin:0 0 6px}
 .embed .qform,.embed #qmsg{display:none}
 #tl{width:100%;height:150px;display:block;border-radius:8px;background:#121a2e;cursor:pointer;margin:8px 0 2px}
+.own{margin:0 0 8px;font-size:.92rem}
+.own summary{cursor:pointer;color:var(--mut,#9aa6c4)}
+.drop{display:block;border:1.5px dashed var(--edge);border-radius:10px;padding:18px;text-align:center;cursor:pointer;background:#121a2e}
+.drop.over,.drop:focus-within{border-color:#7aa2ff;background:#17213a}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+#ownmsg.err{color:#ff9a8a}
+.embed .own{display:none}

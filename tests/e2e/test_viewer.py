@@ -174,3 +174,50 @@ def test_typing_a_space_in_the_search_box_does_not_toggle_playback(page, site):
     page.keyboard.type("team b")
     assert page.input_value("#qs") == "team b"
     assert page.evaluate("playing") is True
+
+
+def sample_game():
+    """A folder with Metrica's three CSV files for one game: METRICA_GAME, else the pipeline's cache, else None."""
+    for c in (os.environ.get("METRICA_GAME"), ROOT / ".cache" / "metrica-sample-data" / "data" / "Sample_Game_2",
+              Path("/home/claude/data/sample-data/data/Sample_Game_2")):
+        if c and (Path(c) / "Sample_Game_2_RawEventsData.csv").exists():
+            return Path(c)
+    return None
+
+
+def test_loading_your_own_game_in_the_browser(page, site):
+    game = sample_game()
+    if game is None:
+        pytest.skip("no Metrica game files on disk")
+    ready(page, site + "/index.html")
+    page.click("#own summary")
+    files = sorted(str(f) for f in game.glob("*.csv"))
+    page.set_input_files("#ownfiles", files)
+    page.wait_for_function("document.getElementById('ownmsg').textContent.startsWith('Loaded')", timeout=60000)
+    assert "61 plays" in page.inner_text("#ownmsg")
+    page.wait_for_function("MATCH === 'user' && typeof P !== 'undefined' && P && P === cache[PLAYS[cur].id]")
+    assert page.evaluate("PLAYS.length") == 61
+    assert page.input_value("#match") == "user"
+    assert page.is_disabled("#share") and not page.is_visible("#matchview")
+    # whole-match stats came along: click the ball carrier
+    assert page.evaluate("MSTATS && Object.keys(MSTATS.Home).length") > 10
+    # search runs over the loaded game, and the built-in matches are still there
+    page.fill("#qs", "goals")
+    page.press("#qs", "Enter")
+    assert "4 of 61" in page.inner_text("#qmsg")
+    page.select_option("#match", "m2")
+    page.wait_for_function("MATCH === 'm2' && typeof P !== 'undefined' && P")
+    assert not page.is_disabled("#share") and page.is_visible("#matchview")
+
+
+def test_loading_the_wrong_files_explains_what_is_missing(page, site):
+    game = sample_game()
+    if game is None:
+        pytest.skip("no Metrica game files on disk")
+    ready(page, site + "/index.html")
+    page.click("#own summary")
+    page.set_input_files("#ownfiles", [str(game / "Sample_Game_2_RawEventsData.csv")])
+    page.wait_for_function("document.getElementById('ownmsg').classList.contains('err')", timeout=20000)
+    text = page.inner_text("#ownmsg")
+    assert "Missing: home, away" in text and "events" in text
+    assert page.evaluate("MATCH") == "m2"          # nothing changed

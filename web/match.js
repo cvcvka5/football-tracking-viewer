@@ -99,5 +99,5 @@
     });
     window.addEventListener("resize", () => { if ($("matchview").open) render(); });
   });
-  window.MatchView = { setMatch(id) { mid = id; render(); } };
+  window.MatchView = { setMatch(id) { mid = id; if (id !== "user") render(); } };
 })();

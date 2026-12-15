@@ -23,6 +23,12 @@
   <p class="sub">Pick a play and watch the 16 seconds before it: a goal, a shot, a pass into the box or a ball won high up the pitch. The tint shows which team would probably win the race to each patch of grass, and green rings mark teammates who were free for a pass.</p>
 
   <label class="matchpick">Match <select id="match" hidden aria-label="Match"></select></label>
+  <details id="own" class="own">
+    <summary>Load your own game</summary>
+    <p>Pick the three CSV files of one game in Metrica's open-data layout: the home tracking file, the away tracking file and the events file. Nothing is uploaded: the files are read in your browser and nothing is stored.</p>
+    <label class="drop" id="drop">Choose the three files, or drop them here<input id="ownfiles" type="file" accept=".csv,text/csv" multiple></label>
+    <p id="ownmsg" class="note" role="status"></p>
+  </details>
   <form id="qform" class="qform" role="search"><input id="qs" type="search" aria-label="Search plays" placeholder="Search this match: counter attack shots, team b goals, passes &lt;= 3"><button type="submit">Search</button></form>
   <p id="qmsg" class="note" role="status"></p>
   <div class="row kinds" id="kinds" role="group" aria-label="Kind of play"></div>
@@ -97,6 +103,7 @@
 <script src="lib/press.js"></script>
 <script src="lib/runs.js"></script>
 <script src="lib/query.js"></script>
+<script src="lib/ingest.js"></script>
 <script src="app.js"></script>
 <script src="match.js"></script>
 </body>

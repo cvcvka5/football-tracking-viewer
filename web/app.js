@@ -331,12 +331,24 @@ async function load(i,t0){
   buildSpark();draw(true);syncHash();
 }
 function showError(m){$('statusText').textContent=m;$('retry').hidden=false;$('status').hidden=false;}
+let USER=null;   /* a game loaded from the visitor's own files: { index, plays, stats } */
 async function loadMatch(mid){
-  const r=await fetch(`data/${mid}/plays.json`);if(!r.ok)throw new Error(r.status);
-  const d=await r.json();if(!Array.isArray(d)||!d.length)throw new Error('empty');
+  const mine=mid==='user'&&USER;
+  let d;
+  if(mine)d=USER.index;
+  else{
+    const r=await fetch(`data/${mid}/plays.json`);if(!r.ok)throw new Error(r.status);
+    d=await r.json();if(!Array.isArray(d)||!d.length)throw new Error('empty');
+  }
   MATCH=mid;if(window.MatchView)MatchView.setMatch(mid);PLAYS=d;cache={};rawCache={};MSTATS=null;picked=null;$('pinfo').hidden=true;
-  fetch(`data/${mid}/match-stats.json`).then(r=>r.ok?r.json():null).then(x=>{if(MATCH===mid)MSTATS=x;}).catch(()=>{});
+  $('matchview').hidden=!!mine;$('share').disabled=!!mine;$('share').title=mine?'Your own data stays in your browser, so there is no link to share':'';
+  if(mine){rawCache=Object.fromEntries(USER.plays.map(p=>[p.id,p]));MSTATS=USER.stats;}
+  else fetch(`data/${mid}/match-stats.json`).then(r=>r.ok?r.json():null).then(x=>{if(MATCH===mid)MSTATS=x;}).catch(()=>{});
   clearQuery();setupUI();
+}
+function startMatch(){   /* first goal, else the first play of whatever there is */
+  const i=Math.max(0,PLAYS.findIndex(x=>x.kind==='goal'));
+  filterKind=PLAYS[i].kind;renderList();load(i);
 }
 function setupMatchPicker(){
   const sel=$('match');sel.textContent='';
@@ -344,7 +356,7 @@ function setupMatchPicker(){
   sel.value=MATCH;sel.hidden=MATCHES.length<2;
   sel.onchange=async()=>{
     try{await loadMatch(sel.value);}catch(e){showError('Could not load that match.');return;}
-    filterKind='goal';renderList();load(Math.max(0,PLAYS.findIndex(x=>x.kind==='goal')));
+    startMatch();
   };
 }
 function init(){
@@ -415,7 +427,7 @@ $('tTrail').onclick=e=>{showTrail=!showTrail;e.currentTarget.setAttribute('aria-
 $('scrub').oninput=e=>{if(!P)return;t=e.target.value/1000*P.raw.dur;draw(true);};
 $('scrub').onchange=syncHash;
 $('retry').onclick=init;
-function hashFor(){return `#m=${MATCH}&p=${PLAYS[cur].id}&t=${t.toFixed(1)}`;}
+function hashFor(){return MATCH==='user'?location.pathname+location.search:`#m=${MATCH}&p=${PLAYS[cur].id}&t=${t.toFixed(1)}`;}
 function shareUrl(){return location.href.split('#')[0]+hashFor();}
 function syncHash(){if(P)history.replaceState(null,'',hashFor());}
 $('share').onclick=async()=>{
@@ -500,3 +512,38 @@ $('qs').addEventListener('keydown',e=>{if(e.key==='Escape'){clearQuery();renderL
 
 /* the timeline in the match overview jumps to a play */
 window.jumpToPlay=id=>{const i=PLAYS.findIndex(p=>p.id===id);if(i>=0)load(i);};
+
+
+/* ---------- load your own game (lib/ingest.js, run in ingest-worker.js) ---------- */
+(function(){
+  const msg=$('ownmsg'),drop=$('drop'),input=$('ownfiles');
+  let worker=null;
+  function say(text,err){msg.textContent=text;msg.classList.toggle('err',!!err);}
+  function read(files){
+    files=[...files];if(!files.length)return;
+    if(worker)worker.terminate();
+    if(!window.Worker){say('This browser cannot run the file reader.',true);return;}
+    worker=new Worker('ingest-worker.js');
+    say('Reading files…');
+    worker.onmessage=async e=>{
+      const m=e.data;
+      if(m.type==='progress')say(m.text);
+      else if(m.type==='error'){say(m.message,true);worker.terminate();worker=null;}
+      else if(m.type==='done'){
+        worker.terminate();worker=null;
+        USER={plays:m.plays,stats:m.stats,index:Ingest.indexOf(m.plays)};
+        if(!MATCHES.some(x=>x.id==='user'))MATCHES.push({id:'user',name:'Your data'});
+        setupMatchPicker();$('match').value='user';
+        await loadMatch('user');startMatch();
+        const by=k=>m.plays.filter(p=>p.kind===k).length;
+        say(`Loaded ${m.minutes} minutes: ${m.plays.length} plays (${by('goal')} goals, ${by('shot')} shots, ${by('box')} box entries, ${by('turnover')} balls won)`+(m.skipped?`, ${m.skipped} skipped for missing ball data`:'')+'. Shown under "Your data".');
+      }
+    };
+    worker.onerror=()=>{say('The file reader failed. Try again with the three CSV files of one game.',true);worker=null;};
+    worker.postMessage({files});
+  }
+  input.addEventListener('change',()=>{read(input.files);input.value='';});
+  for(const ev of ['dragenter','dragover'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');});
+  for(const ev of ['dragleave','drop'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');});
+  drop.addEventListener('drop',e=>read(e.dataTransfer.files));
+})();

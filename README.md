@@ -96,6 +96,12 @@ A teammate counts as free when his team controls the ground he stands on with at
 
 `pipeline/pitch_control.py` is a NumPy version of the same model, and the tests compare it with the browser code.
 
+## Your own game, in the browser
+
+Open "Load your own game" under the match selector, then choose or drop the three CSV files of one game: the home tracking file, the away tracking file and the events file. The page works out which is which from their contents, so the file names don't matter. Reading takes a couple of seconds for a full match, runs in a Web Worker so the page stays responsive, and nothing leaves your browser or is stored. The game appears as "Your data" next to the sample matches, with the same plays, pitch control, pass options, runs, search and whole-match player stats.
+
+`web/lib/ingest.js` is a port of the Python play builder, and `node tests/js/ingest.parity.js <game dir> <built data dir>` checks that it produces the same plays, events and stats as `pipeline/build_all.py` on both sample games (coordinates agree to 0.001). The match overview (timeline, networks, pressing table) and share links are not available for loaded games, since those come from the Python pipeline and a link cannot carry your files. If a file is not in the expected layout, the page says which one and why. Games in other formats, such as Metrica's EPTS and JSON files or StatsBomb data, are not read.
+
 ## Pipeline and command line
 
 `pip install -e .` adds a `football-tracking` command:
@@ -108,7 +114,7 @@ football-tracking render --kinds goal --clips          # share pages, social ima
 football-tracking serve                                # open the viewer on localhost:8000
 ```
 
-Your own game must be in Metrica's open-data CSV layout: `<name>_RawTrackingData_Home_Team.csv`, `..._Away_Team.csv` and `<name>_RawEventsData.csv`. Without `--game-dir` the commands use the cloned sample data. Run them from a checkout, since the viewer lives in `web/`. Reading your own data in the browser is not built: the page only loads what the pipeline wrote.
+Your own game must be in Metrica's open-data CSV layout: `<name>_RawTrackingData_Home_Team.csv`, `..._Away_Team.csv` and `<name>_RawEventsData.csv`. Without `--game-dir` the commands use the cloned sample data. Run them from a checkout, since the viewer lives in `web/`. The page can read the same layout directly, see below.
 
 Plays are chosen from the event log. A goal or shot is a SHOT event. A box entry is the first pass that ends inside the opponent's penalty box after starting outside it, at most one per 20 s per team. A ball won is a RECOVERY in the attacking 40% of the pitch, at most one per 15 s per team. Plays with long gaps in the ball data are skipped, which drops 16 candidates here, including one goal.
 
