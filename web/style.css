@@ -80,3 +80,7 @@ footer a{color:var(--focus)}
 .press caption{text-align:left;color:var(--mute);padding:4px 0}
 .press th,.press td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .embed .matchview{display:none}
+.qform{display:flex;gap:8px;margin:0 0 4px}
+.qform input{flex:1;min-width:0;background:#121a2e;color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:8px 12px;font:inherit;min-height:44px}
+#qmsg{min-height:1.3em;margin:0 0 6px}
+.embed .qform,.embed #qmsg{display:none}

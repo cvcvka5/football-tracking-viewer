@@ -138,3 +138,19 @@ def test_switching_match_loads_that_matchs_plays(page, site):
 def test_old_links_without_a_match_open_sample_game_2(page, site):
     ready(page, site + "/index.html#p=g03&t=3")
     assert page.evaluate("MATCH") == "m2"
+
+
+def test_search_filters_the_list_and_explains_unknown_words(page, site):
+    ready(page, site + "/index.html")
+    page.fill("#qs", "counter attack shots")
+    page.press("#qs", "Enter")
+    page.wait_for_function("qpred !== null")
+    n = page.locator("#plays button").count()
+    assert 0 < n < page.evaluate("PLAYS.length")
+    assert "of" in page.inner_text("#qmsg")
+    page.fill("#qs", "goals from long balls")
+    page.press("#qs", "Enter")
+    assert "don't know" in page.inner_text("#qmsg")
+    page.fill("#qs", "")
+    page.press("#qs", "Enter")
+    assert page.evaluate("qpred") is None

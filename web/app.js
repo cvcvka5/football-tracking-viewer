@@ -8,7 +8,7 @@ const cv=$('pitch'),cx=cv.getContext('2d'),sp=$('spark'),sx=sp.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EMBED=new URLSearchParams(location.search).has('embed');
 if(EMBED)document.documentElement.classList.add('embed');
-let MATCHES=[],MATCH='m2',PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,showRuns=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
+let qpred=null,MATCHES=[],MATCH='m2',PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,showRuns=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
 let S=1,CW=0,CH=0,DPR=1,portrait=false,base=null,ctl=null,ctlg=null,img=null,sparkBuf=null;
 
 /* ---------- data prep ---------- */
@@ -316,7 +316,7 @@ async function fetchPlay(id){
 async function load(i,t0){
   abortClip();
   const seq=++loadSeq,meta=PLAYS[i];
-  if(meta.kind!==filterKind){filterKind=meta.kind;renderList();}
+  if(!qpred&&meta.kind!==filterKind){filterKind=meta.kind;renderList();}
   cur=i;markList();
   let nb;
   try{nb=cache[meta.id]||(cache[meta.id]=await build(await fetchPlay(meta.id)));}
@@ -336,7 +336,7 @@ async function loadMatch(mid){
   const d=await r.json();if(!Array.isArray(d)||!d.length)throw new Error('empty');
   MATCH=mid;if(window.MatchView)MatchView.setMatch(mid);PLAYS=d;cache={};rawCache={};MSTATS=null;picked=null;$('pinfo').hidden=true;
   fetch(`data/${mid}/match-stats.json`).then(r=>r.ok?r.json():null).then(x=>{if(MATCH===mid)MSTATS=x;}).catch(()=>{});
-  setupUI();
+  clearQuery();setupUI();
 }
 function setupMatchPicker(){
   const sel=$('match');sel.textContent='';
@@ -368,18 +368,18 @@ function setupUI(){
   for(const kind of Object.keys(KIND_NAMES)){
     const n=PLAYS.filter(p=>p.kind===kind).length;if(!n)continue;
     const b=document.createElement('button');b.dataset.kind=kind;b.textContent=`${KIND_NAMES[kind]} (${n})`;
-    b.onclick=()=>{filterKind=kind;renderList();const first=PLAYS.findIndex(p=>p.kind===kind);if(PLAYS[cur].kind!==kind)load(first);};
+    b.onclick=()=>{clearQuery();filterKind=kind;renderList();const first=PLAYS.findIndex(p=>p.kind===kind);if(PLAYS[cur].kind!==kind)load(first);};
     k.appendChild(b);
   }
   renderList();
 }
 function renderList(){
-  document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===filterKind)));
+  document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',String(!qpred&&b.dataset.kind===filterKind)));
   const box=$('plays');box.textContent='';let n=0;
   PLAYS.forEach((p,i)=>{
-    if(p.kind!==filterKind)return;n++;
+    if(qpred?!qpred(p):p.kind!==filterKind)return;n++;
     const b=document.createElement('button');b.dataset.i=i;b.setAttribute('aria-pressed',String(i===cur));
-    const a=document.createElement('span');a.textContent=`${KIND_ONE[p.kind]} ${n}`;
+    const a=document.createElement('span');a.textContent=qpred?`${KIND_ONE[p.kind]} ${p.id.slice(1)}`:`${KIND_ONE[p.kind]} ${n}`;
     const m=document.createElement('span');m.className='meta';m.textContent=`Team ${p.team==='Home'?'A':'B'} · #${p.player} · ${Math.floor(p.clock/60)}'`;
     b.append(a,m);b.onclick=()=>load(i);box.appendChild(b);
   });
@@ -476,3 +476,23 @@ $('pitch').addEventListener('click',e=>{
   showPlayer(picked&&picked.team===best.team&&picked.num===best.num?null:best);
 });
 
+
+
+/* ---------- search (lib/query.js) ---------- */
+function clearQuery(){qpred=null;$('qs').value='';$('qmsg').textContent='';}
+$('qform').addEventListener('submit',e=>{
+  e.preventDefault();
+  const text=$('qs').value.trim();
+  if(!text){clearQuery();renderList();return;}
+  const q=PlayQuery.parse(text);
+  if(!q.ok){
+    qpred=null;renderList();
+    $('qmsg').textContent=q.unknown.length?`I don't know: ${q.unknown.join(' ')}. I understand: ${PlayQuery.HELP}.`:`Nothing to search for. I understand: ${PlayQuery.HELP}.`;
+    return;
+  }
+  qpred=q.pred;renderList();
+  const hits=PLAYS.filter(q.pred);
+  $('qmsg').textContent=`${hits.length} of ${PLAYS.length} plays in this match: ${q.desc}.`;
+  if(hits.length&&!q.pred(PLAYS[cur]))load(PLAYS.indexOf(hits[0]));
+});
+$('qs').addEventListener('keydown',e=>{if(e.key==='Escape'){clearQuery();renderList();}});

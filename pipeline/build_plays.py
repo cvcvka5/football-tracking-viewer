@@ -194,6 +194,20 @@ def build_play(spec: dict, time_s, home, away, events: pd.DataFrame, dirs) -> di
     }
 
 
+def features(play: dict) -> dict:
+    """Facts about the 16 s before the anchor, for the search box. Event times are relative to the window start."""
+    team, anchor = play["team"], PRE_S
+    before = [e for e in play["events"] if e[0] < anchor - 0.05]
+    mine = [e for e in before if e[1] == team]
+    recovery = [e[0] for e in mine if e[2] == "RECOVERY"]
+    return {
+        "passes": sum(e[2] == "PASS" for e in mine),
+        "crosses": sum(e[2] == "PASS" and "CROSS" in str(e[3]) for e in mine),
+        "counter": play["kind"] != "turnover" and any(anchor - 10 <= t < anchor for t in recovery),
+        "setpiece": any(e[2] == "SET PIECE" for e in mine),
+    }
+
+
 def build_plays(game_dir: Path) -> list[dict]:
     prefix = file_prefix(game_dir)
     time_s, home = load_tracking(Path(f"{prefix}RawTrackingData_Home_Team.csv"))
@@ -208,11 +222,12 @@ def build_plays(game_dir: Path) -> list[dict]:
             continue
         counts[spec["kind"]] += 1
         play["id"] = f"{KINDS[spec['kind']]}{counts[spec['kind']]:02d}"
+        play["feat"] = features(play)
         plays.append(play)
     return plays
 
 
-INDEX_KEYS = ("id", "kind", "team", "period", "clock", "player", "subtype", "label")
+INDEX_KEYS = ("id", "kind", "team", "period", "clock", "player", "subtype", "label", "feat")
 
 
 def write_json(plays: list[dict], out: Path) -> None:

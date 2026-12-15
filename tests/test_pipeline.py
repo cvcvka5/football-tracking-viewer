@@ -80,12 +80,27 @@ def test_a_second_box_entry_within_the_gap_is_dropped():
 
 def test_write_json_makes_an_index_and_one_file_per_play(tmp_path):
     plays = [{"id": "g01", "kind": "goal", "team": "Home", "period": 1, "clock": 488, "player": "10",
-              "subtype": "x", "label": "GOAL", "n": 3},
+              "subtype": "x", "label": "GOAL", "n": 3, "feat": {"passes": 2}},
              {"id": "s01", "kind": "shot", "team": "Away", "period": 2, "clock": 3000, "player": "7",
-              "subtype": "y", "label": "SHOT", "n": 4}]
+              "subtype": "y", "label": "SHOT", "n": 4, "feat": {"passes": 0}}]
     out = tmp_path / "plays.json"
     bp.write_json(plays, out)
     index = json.loads(out.read_text())
     assert [i["id"] for i in index] == ["g01", "s01"]
     assert "n" not in index[0]                       # the index holds metadata only
     assert json.loads((tmp_path / "plays" / "s01.json").read_text())["n"] == 4
+
+
+def test_features_count_passes_crosses_counters_and_set_pieces():
+    play = {"kind": "shot", "team": "Home", "events": [
+        [2.0, "Home", "SET PIECE", "THROW IN", "7", ""],
+        [8.0, "Home", "RECOVERY", "", "4", ""],
+        [10.0, "Home", "PASS", "", "4", "8"],
+        [12.0, "Home", "PASS", "CROSS", "8", "9"],
+        [13.0, "Away", "PASS", "", "20", "21"],         # the other team doesn't count
+        [16.0, "Home", "SHOT", "ON TARGET", "9", ""],   # the anchor itself doesn't count
+    ]}
+    f = bp.features(play)
+    assert f == {"passes": 2, "crosses": 1, "counter": True, "setpiece": True}
+    play["kind"] = "turnover"
+    assert bp.features(play)["counter"] is False
