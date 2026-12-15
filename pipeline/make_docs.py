@@ -158,6 +158,25 @@ def main() -> None:
                 frames += [clip()] * 8
             pg.close()
             gif(frames, img / "timeline-jump.gif", width=640, fps=4, colours=96)
+        # 7. loading the example game through the file picker
+        if want("loader"):
+            pg = page("#m=m2&p=g01")
+            pg.evaluate("setPlaying(false)")
+            frames = []
+            shot = lambda n=1: frames.extend([pg.screenshot(clip={"x": 0, "y": 0, "width": 1000, "height": 1010})] * n)
+            shot(4)
+            pg.click("#own summary")
+            shot(6)
+            pg.set_input_files("#ownfiles", sorted(str(f) for f in (ROOT / "examples" / "synthetic-game").glob("*.csv")))
+            pg.wait_for_function("document.getElementById('ownmsg').textContent.startsWith('Loaded')", timeout=60000)
+            pg.wait_for_function("MATCH==='user'&&typeof P!=='undefined'&&P&&P===cache[PLAYS[cur].id]")
+            pg.evaluate("setPlaying(false)")
+            for t in (2, 6, 10, 13, 15.2):
+                at(pg, t)
+                shot(5)
+            pg.close()
+            gif(frames, img / "loader.gif", width=640, fps=4, colours=96)
+
         b.close()
     srv.shutdown()
 
