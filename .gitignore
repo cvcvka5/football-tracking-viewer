@@ -1,0 +1,8 @@
+.cache/
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+.DS_Store
+# generated from the Metrica sample data by pipeline/build_plays.py
+web/plays.json
