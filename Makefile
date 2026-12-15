@@ -11,3 +11,6 @@ test:
 
 e2e: data
 	python -m pytest -q tests/e2e
+
+docs: data
+	python pipeline/make_docs.py

@@ -36,7 +36,9 @@
   <canvas id="spark" role="img" aria-label="Chart over time. Click to jump to a moment or an event."></canvas>
 
   <details id="matchview" class="matchview">
-    <summary>Match overview: passing network and pressing</summary>
+    <summary>Match overview: timeline, passing network and pressing</summary>
+    <canvas id="tl" role="img" aria-label="Share of the pitch controlled by team A across the match, with the plays marked"></canvas>
+    <p id="tlText" class="note"></p>
     <div class="row" role="group" aria-label="Team"><button data-net="Home" aria-pressed="true">Team A</button><button data-net="Away" aria-pressed="false">Team B</button></div>
     <canvas id="net" role="img" aria-label="Passing network of the chosen team"></canvas>
     <p id="netText" class="note"></p>

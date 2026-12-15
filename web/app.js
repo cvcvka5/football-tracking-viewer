@@ -496,3 +496,6 @@ $('qform').addEventListener('submit',e=>{
   if(hits.length&&!q.pred(PLAYS[cur]))load(PLAYS.indexOf(hits[0]));
 });
 $('qs').addEventListener('keydown',e=>{if(e.key==='Escape'){clearQuery();renderList();}});
+
+/* the timeline in the match overview jumps to a play */
+window.jumpToPlay=id=>{const i=PLAYS.findIndex(p=>p.id===id);if(i>=0)load(i);};

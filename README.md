@@ -8,6 +8,49 @@ Watch the 16 seconds before a goal, a shot, a pass into the box or a won ball on
 
 Live demo: https://cvcvka5.github.io/football-tracking-viewer/
 
+## Gallery
+
+Everything below is rendered by the viewer itself from open tracking data, using `pipeline/make_docs.py`.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/control.gif" alt="Pitch control tint during a build-up"><br><sub>Pitch control: blue where Team A would probably get to the ball first, orange for Team B.</sub></td>
+<td width="50%"><img src="docs/img/options.gif" alt="Pass options and forward runs"><br><sub>Pass options and runs: the pass played (white), the best open forward option (dashed), and off-ball runs.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/shape.gif" alt="Team shape and offside line"><br><sub>Team shape and the offside line, drawn as the play unfolds.</sub></td>
+<td width="50%"><img src="docs/img/search.gif" alt="Searching plays with a query"><br><sub>Search: "counter attack shots", "team b goals second half", "passes &lt;= 3 goals". Each term is a computed filter.</sub></td>
+</tr>
+</table>
+
+![The viewer with a player picked](docs/img/page.png)
+
+### Whole-match view
+
+The match overview plots Team A's share of the pitch every five seconds, with every play marked. Clicking it jumps to the nearest play.
+
+![Pitch control share across a match](docs/img/timeline.png)
+
+![Jumping between plays from the timeline](docs/img/timeline-jump.gif)
+
+Passing networks use players' average positions, with the line width showing passes between two players.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/network-a.png" alt="Passing network of Team A"></td>
+<td width="50%"><img src="docs/img/network-b.png" alt="Passing network of Team B"></td>
+</tr>
+</table>
+
+The ball-aware variant of the model (right) lets the ball's travel time matter. It is experimental, see the model section.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/match1.png" alt="Sample Game 1, instant pitch control"></td>
+<td width="50%"><img src="docs/img/ball-aware.png" alt="Sample Game 1, ball-aware pitch control"></td>
+</tr>
+</table>
+
 ## Running it
 
 You need Python 3.10+ and git.
@@ -17,7 +60,7 @@ pip install -r requirements.txt
 make serve
 ```
 
-That builds the play data and serves the page on http://localhost:8000. The first run clones the Metrica sample data (about 100 MB) into `.cache/`. `make test` runs the Python and Node tests. The browser tests in `tests/e2e` need Playwright (`pip install playwright && playwright install chromium`) and run with `pytest tests/e2e`.
+That builds the play data and serves the page on http://localhost:8000. The first run clones the Metrica sample data (about 100 MB) into `.cache/`. `make test` runs the Python and Node tests, and `make docs` regenerates the README images (it needs Playwright and ffmpeg). The browser tests in `tests/e2e` need Playwright (`pip install playwright && playwright install chromium`) and run with `pytest tests/e2e`.
 
 ## What the page does
 
@@ -29,6 +72,10 @@ There are two matches (Metrica sample games 1 and 2), picked from a selector. Ga
 - Team shape: convex hull, width, depth and defensive line height, with charts for compactness and line height. The offside line can be drawn too.
 - Event ticks on the chart. Click the chart to jump to a moment or snap to an event.
 - Click a player for his whole-match distance, top speed and sprints.
+- Forward runs: cyan arrows for attackers without the ball who ran at least 5 m/s for a second and gained 8 m. Solid arrows started at or behind the offside line and ended ahead of it. Each run notes how open the attackers' side was where the run ended.
+- Pressure chart: how many defenders were within 8 m of the ball over the 16 seconds.
+- Search: a rule-based query box (not a language model) over facts computed per play. It understands goals, shots, box entries, balls won, team a or b, first or second half, counter attack (the team won the ball in the 10 s before), set piece, cross, no passes, `passes <= 3` and `minute > 60`, joined by AND. A word it doesn't know is reported, never guessed.
+- Match overview: a timeline of pitch control across the match, a passing network for each team, and a counter-pressing table (what share of lost balls came back within 5 s, by how many teammates were near).
 - Copy link stores the play and the second in the URL, for example `#m=m2&p=g03&t=13.2`. Save clip records the pitch in the browser (MP4 in Chrome, WebM elsewhere).
 
 To embed it, use an iframe with `?embed=1`, which hides everything except the pitch and the basic controls:
@@ -68,6 +115,8 @@ Plays are chosen from the event log. A goal or shot is a SHOT event. A box entry
 Physical stats use positions over a 0.4 s window. Speeds above 11 m/s are treated as tracking glitches, and top speed is taken from a 0.5 s rolling median so a single bad frame cannot set it.
 
 ## Limits
+
+The pressing, run and timeline views are descriptive. Across both matches, a lost ball came back within 5 s about 20% of the time with no teammate within 8 m and about 30% with two or more nearby, a real but modest gap on 436 losses, so read the pressing table as context, not proof. A run is a speed-and-distance rule, so it also flags runs that were never an option for a pass.
 
 The model ignores player quality, fatigue and acceleration, and "free" is a geometric rule, not a prediction that the pass would have worked. This is two anonymised matches, so none of it says anything general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem and this project does not touch it.
 

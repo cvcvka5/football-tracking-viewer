@@ -46,9 +46,33 @@
       + (top ? ` Busiest pair: #${top.a} and #${top.b}, ${top.n} passes.` : "");
   }
 
+  /* Timeline: Team A's share of the pitch (pitch-control model, one sample every 5 s) over the whole match.
+     Dots are the plays; click anywhere to jump to the nearest play in time. */
+  let tl = null, tlPlays = [];
+  const KCOL = { goal: "#ffd24a", shot: "#ff8a5c", box: "#7be0a8", turnover: "#9aa6c4" };
+  function drawTimeline() {
+    const cv = $("tl"), cx = cv.getContext("2d"), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.round(cv.getBoundingClientRect().width * dpr) || 600, H = Math.round(150 * dpr);
+    cv.width = W; cv.height = H;
+    const rows = tl.rows, tMax = rows[rows.length - 1][0], pad = 6 * dpr, top = 8 * dpr, bot = H - 22 * dpr;
+    const X = (t) => pad + (W - 2 * pad) * t / tMax, Y = (v) => bot - (bot - top) * v;   // share 0..1
+    cx.strokeStyle = "rgba(255,255,255,.25)"; cx.lineWidth = dpr; cx.setLineDash([4 * dpr, 4 * dpr]);
+    cx.beginPath(); cx.moveTo(pad, Y(.5)); cx.lineTo(W - pad, Y(.5)); cx.stroke(); cx.setLineDash([]);
+    // 3-sample moving average so the line reads as a trend
+    const sm = rows.map((r, i) => { const w = rows.slice(Math.max(0, i - 6), i + 7); return w.reduce((a, b) => a + b[1], 0) / w.length; });
+    cx.strokeStyle = css("--a"); cx.lineWidth = 2 * dpr; cx.beginPath();
+    rows.forEach((r, i) => (i ? cx.lineTo(X(r[0]), Y(sm[i])) : cx.moveTo(X(r[0]), Y(sm[i])))); cx.stroke();
+    for (const p of tlPlays) { cx.fillStyle = KCOL[p.kind]; cx.beginPath(); cx.arc(X(p.clock), bot + 11 * dpr, (p.kind === "goal" ? 5 : 3) * dpr, 0, 7); cx.fill(); }
+    cx.fillStyle = "rgba(255,255,255,.6)"; cx.font = `${11 * dpr}px system-ui,sans-serif`; cx.textAlign = "left";
+    cx.fillText("Team A holds more space above the dashed line", pad + 2 * dpr, top + 10 * dpr);
+    cv._X = X; cv._dpr = dpr; cv._tMax = tMax;
+    const avg = rows.reduce((a, r) => a + r[1], 0) / rows.length;
+    $("tlText").textContent = `Line: share of the pitch controlled by Team A, smoothed over about a minute (match average ${(avg * 100).toFixed(0)}%). Dots below: plays (gold goals, orange shots, green box entries, grey balls won). Click to jump to the nearest play.`;
+  }
   async function render() {
     if (!mid || !$("matchview").open) return;
     try {
+      tl = await get("timeline"); tlPlays = (await get("plays")).filter((p) => p.clock != null); drawTimeline();
       drawNet(await get("network"));
       const p = await get("pressing"), rows = ["Home", "Away"].map((k) => {
         const s = p.teams[k];
@@ -66,6 +90,13 @@
       document.querySelectorAll("[data-net]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       render();
     }));
+    $("tl").addEventListener("click", (e) => {
+      const cv = $("tl"); if (!tl || !tlPlays.length) return;
+      const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * cv.width;
+      let best = 0, bd = 1e9;
+      tlPlays.forEach((p, i) => { const d = Math.abs(cv._X(p.clock) - px); if (d < bd) { bd = d; best = i; } });
+      if (window.jumpToPlay) window.jumpToPlay(tlPlays[best].id);
+    });
     window.addEventListener("resize", () => { if ($("matchview").open) render(); });
   });
   window.MatchView = { setMatch(id) { mid = id; render(); } };

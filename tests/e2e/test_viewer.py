@@ -154,3 +154,14 @@ def test_search_filters_the_list_and_explains_unknown_words(page, site):
     page.fill("#qs", "")
     page.press("#qs", "Enter")
     assert page.evaluate("qpred") is None
+
+
+def test_timeline_click_jumps_to_the_nearest_play(page, site):
+    ready(page, site + "/index.html")
+    page.click("#matchview summary")
+    page.wait_for_function("document.getElementById('tlText').textContent.length > 20")
+    box = page.locator("#tl").bounding_box()
+    page.mouse.click(box["x"] + box["width"] * 0.9, box["y"] + 60)
+    page.wait_for_function("typeof P !== 'undefined' && P && PLAYS[cur] && P === cache[PLAYS[cur].id]")
+    clock = page.evaluate("PLAYS[cur].clock")
+    assert clock > 0.6 * 5400                          # a click at ~90 % of the width lands late in the match

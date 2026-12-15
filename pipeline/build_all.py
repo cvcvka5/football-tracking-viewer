@@ -1,7 +1,7 @@
 """Build the data for every match: plays, whole-match stats, pressing, passing networks and the match list.
 
 Writes web/data/matches.json and, per match, web/data/<id>/plays.json, web/data/<id>/plays/*.json and
-web/data/<id>/match-stats.json pressing.json and network.json. Matches are Metrica sample games 1 and 2, which share one CSV layout.
+web/data/<id>/match-stats.json pressing.json network.json and timeline.json. Matches are Metrica sample games 1 and 2, which share one CSV layout.
 (Sample game 3 comes in a different format and isn't read.)
 """
 from __future__ import annotations
@@ -16,6 +16,7 @@ import build_plays as bp  # noqa: E402
 import match_stats as ms  # noqa: E402
 import network  # noqa: E402
 import pressing  # noqa: E402
+import timeline  # noqa: E402
 
 MATCHES = [("m1", "Sample Game 1", "Sample_Game_1"), ("m2", "Sample Game 2", "Sample_Game_2")]
 
@@ -33,6 +34,7 @@ def build_all(root: Path, out: Path) -> list[dict]:
         (mdir / "match-stats.json").write_text(json.dumps(ms.match_stats(game_dir), separators=(",", ":")) + "\n")
         (mdir / "pressing.json").write_text(json.dumps(pressing.analyse(game_dir), separators=(",", ":")) + "\n")
         (mdir / "network.json").write_text(json.dumps(network.analyse(game_dir), separators=(",", ":")) + "\n")
+        (mdir / "timeline.json").write_text(json.dumps(timeline.analyse(game_dir), separators=(",", ":")) + "\n")
         by = {k: sum(p["kind"] == k for p in plays) for k in bp.KINDS}
         index.append({"id": mid, "name": name, "plays": by})
         print(f"{name}: {len(plays)} plays {by}")
