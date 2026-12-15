@@ -445,8 +445,9 @@ $('clip').onclick=startClip;
 document.addEventListener('keydown',e=>{
   if(!P||e.ctrlKey||e.metaKey||e.altKey)return;
   const tag=e.target.tagName;
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.target.isContentEditable)return;   // typing in the search box must not control playback
   if(e.code==='Space'&&tag!=='BUTTON'){e.preventDefault();toggle();}
-  else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&tag!=='INPUT'){e.preventDefault();t=Math.max(0,Math.min(P.raw.dur-.001,t+(e.key==='ArrowRight'?1:-1)));draw(true);}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();t=Math.max(0,Math.min(P.raw.dur-.001,t+(e.key==='ArrowRight'?1:-1)));draw(true);}
 });
 let lastW=0;
 new ResizeObserver(()=>{const w=Math.round(cv.parentElement.getBoundingClientRect().width);if(w&&w!==lastW){lastW=w;if(PLAYS.length)resize();}}).observe(cv.parentElement);

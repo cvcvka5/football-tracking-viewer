@@ -165,3 +165,12 @@ def test_timeline_click_jumps_to_the_nearest_play(page, site):
     page.wait_for_function("typeof P !== 'undefined' && P && PLAYS[cur] && P === cache[PLAYS[cur].id]")
     clock = page.evaluate("PLAYS[cur].clock")
     assert clock > 0.6 * 5400                          # a click at ~90 % of the width lands late in the match
+
+
+def test_typing_a_space_in_the_search_box_does_not_toggle_playback(page, site):
+    ready(page, site + "/index.html")
+    page.evaluate("setPlaying(true)")
+    page.click("#qs")
+    page.keyboard.type("team b")
+    assert page.input_value("#qs") == "team b"
+    assert page.evaluate("playing") is True
