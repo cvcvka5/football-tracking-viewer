@@ -20,7 +20,7 @@ football-tracking = "cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "pipeline" }
-py-modules = ["cli", "build_plays", "pitch_control", "fit_model", "match_stats", "render_assets"]
+py-modules = ["cli", "build_plays", "pitch_control", "fit_model", "match_stats", "render_assets", "build_all", "pressing", "network"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

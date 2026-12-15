@@ -46,7 +46,7 @@ async function build(raw){
   /* pitch control (see pitchcontrol.js) and the free-player check, one pass per frame */
   const N=ps.length,PC=window.PitchControl,GXY=GX*GY;
   const ctrlGrid=new Uint8Array(n*GXY),share=new Float32Array(n),box=new Float32Array(n);
-  const carrier=new Int8Array(n),freeAt=[];
+  const carrier=new Int8Array(n),freeAt=[],press=new Uint8Array(n);
   const pl={n:N,x:new Float64Array(N),y:new Float64Array(N),vx:new Float64Array(N),vy:new Float64Array(N),team:new Uint8Array(N)};
   const g=new Float32Array(GXY);
   for(let q=0;q<N;q++)pl.team[q]=ps[q].team;
@@ -60,6 +60,7 @@ async function build(raw){
     const off=k*GXY;for(let i=0;i<GXY;i++)ctrlGrid[off+i]=Math.round(g[i]*255);
     const sm=PC.summarise(g,GX,GY,PW,PH,atk);share[k]=sm.share;box[k]=sm.box;
     const fp=PC.freePlayers(pl,ball.x[k],ball.y[k],atk);carrier[k]=fp.carrier;freeAt.push(fp.free);
+    press[k]=window.Press.near(pl,ball.x[k],ball.y[k],1-atk,window.Press.RADIUS).count;
     for(let tm=0;tm<2;tm++){const sh=SH.teamShape(pl,tm,gk[tm],own[tm]);area[tm][k]=sh.area;line[tm][k]=sh.lineHeight;}
   }
   const events=raw.events.map(e=>({t:e[0],team:e[1]==='Home'?0:1,type:e[2],sub:e[3],from:e[4],to:e[5]}));
@@ -73,7 +74,7 @@ async function build(raw){
     passOpts.push({t:e.t,k:kk,car,played:r.played,best:r.best});
   }
   const passes=events.filter(e=>e.type==='PASS'&&e.team===atk&&e.t<GOAL_AT).length;
-  return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,player:raw.player,events,passes,passOpts,carrier,freeAt,gk,own,area,line};
+  return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,player:raw.player,events,passes,passOpts,press,carrier,freeAt,gk,own,area,line};
 }
 function evText(e){
   const who=`Team ${e.team===0?'A':'B'} #${e.from}`,s=e.sub.toLowerCase().replace(/-/g,' ');
@@ -124,6 +125,8 @@ function chartSpec(){
   if(chartMode==='line'){const mx=Math.max(40,Math.ceil(Math.max(...P.line[0],...P.line[1])/10)*10);
     return {title:'Defensive line: mean distance of the four deepest outfielders from their own goal (m)',min:0,max:mx,ticks:[0,mx/2,mx],fmt:v=>String(Math.round(v)),
       series:[{v:P.line[0],c:ca,l:'A'},{v:P.line[1],c:cb,l:'B'}]};}
+  if(chartMode==='press'){const mx=Math.max(4,Math.max(...P.press));
+    return {title:'Pressure on the ball: defenders within 8 m',min:0,max:mx,ticks:[0,mx/2,mx],fmt:v=>String(Math.round(v)),series:[{v:Array.from(P.press),c:P.atk===0?cb:ca,l:'defenders'}]};}
   return {title:'Penalty-box control, attacking team',min:0,max:1,ticks:[0,.5,1],fmt:v=>Math.round(v*100)+'%',series:[{v:P.box,c:P.atk===0?ca:cb}]};
 }
 function buildSpark(){
@@ -311,7 +314,7 @@ function showError(m){$('statusText').textContent=m;$('retry').hidden=false;$('s
 async function loadMatch(mid){
   const r=await fetch(`data/${mid}/plays.json`);if(!r.ok)throw new Error(r.status);
   const d=await r.json();if(!Array.isArray(d)||!d.length)throw new Error('empty');
-  MATCH=mid;PLAYS=d;cache={};rawCache={};MSTATS=null;picked=null;$('pinfo').hidden=true;
+  MATCH=mid;if(window.MatchView)MatchView.setMatch(mid);PLAYS=d;cache={};rawCache={};MSTATS=null;picked=null;$('pinfo').hidden=true;
   fetch(`data/${mid}/match-stats.json`).then(r=>r.ok?r.json():null).then(x=>{if(MATCH===mid)MSTATS=x;}).catch(()=>{});
   setupUI();
 }
