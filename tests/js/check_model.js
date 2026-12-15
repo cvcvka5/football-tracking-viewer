@@ -1,8 +1,8 @@
-// Compares web/pitchcontrol.js with the NumPy twin and checks the free-player rules.
+// Compares web/lib/pitchcontrol.js with the NumPy twin and checks the free-player rules.
 // Usage: node tests/js/check_model.js fixture.json   (prints "ok" or throws)
 const fs = require("fs");
 const path = require("path");
-const PC = require(path.join(__dirname, "..", "..", "web", "pitchcontrol.js"));
+const PC = require(path.join(__dirname, "..", "..", "web", "lib", "pitchcontrol.js"));
 
 const fx = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const pl = { n: fx.x.length, x: fx.x, y: fx.y, vx: fx.vx, vy: fx.vy, team: fx.team };

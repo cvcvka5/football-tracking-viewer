@@ -1,4 +1,4 @@
-"""NumPy twin of web/pitchcontrol.js: a simplified time-to-intercept pitch-control model.
+"""NumPy twin of web/lib/pitchcontrol.js: a simplified time-to-intercept pitch-control model.
 
 A player keeps moving for `react` seconds, then runs straight to the point at `vmax` m/s.
 A team's arrival time at a point is its fastest player's. P(team 0 controls the point) is
