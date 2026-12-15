@@ -6,7 +6,7 @@ const COL={a:tok('--a'),aFill:tok('--a-fill'),b:tok('--b'),onB:tok('--on-b'),tur
 const $=id=>document.getElementById(id);
 const cv=$('pitch'),cx=cv.getContext('2d'),sp=$('spark'),sx=sp.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let PLAYS=[],cache=[],P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
+let PLAYS=[],cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
 let S=1,CW=0,CH=0,DPR=1,portrait=false,base=null,ctl=null,ctlg=null,img=null,sparkBuf=null;
 
 /* ---------- data prep ---------- */
@@ -24,8 +24,7 @@ function fill(a){
 }
 function build(raw){
   const n=raw.n,dt=raw.dur/(n-1);
-  const bx=raw.ball[0].filter(v=>v!=null);
-  const flip=bx[bx.length-1]<0.5;
+  const flip=raw.flip;
   const f=v=>v==null?null:(flip?1-v:v);
   const mk=(side,team)=>{const out=[];
     for(const num in side){
@@ -62,7 +61,7 @@ function build(raw){
   }
   const events=raw.events.map(e=>({t:e[0],team:e[1]==='Home'?0:1,type:e[2],sub:e[3],from:e[4],to:e[5]}));
   const passes=events.filter(e=>e.type==='PASS'&&e.team===atk&&e.t<GOAL_AT).length;
-  return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,shooter:raw.shooter,events,passes,carrier,freeAt,gk,own,area,line};
+  return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,player:raw.player,events,passes,carrier,freeAt,gk,own,area,line};
 }
 function evText(e){
   const who=`Team ${e.team===0?'A':'B'} #${e.from}`,s=e.sub.toLowerCase().replace(/-/g,' ');
@@ -113,7 +112,7 @@ function chartSpec(){
   if(chartMode==='line'){const mx=Math.max(40,Math.ceil(Math.max(...P.line[0],...P.line[1])/10)*10);
     return {title:'Defensive line: mean distance of the four deepest outfielders from their own goal (m)',min:0,max:mx,ticks:[0,mx/2,mx],fmt:v=>String(Math.round(v)),
       series:[{v:P.line[0],c:ca,l:'A'},{v:P.line[1],c:cb,l:'B'}]};}
-  return {title:'Penalty-box control, scoring team',min:0,max:1,ticks:[0,.5,1],fmt:v=>Math.round(v*100)+'%',series:[{v:P.box,c:P.atk===0?ca:cb}]};
+  return {title:'Penalty-box control, attacking team',min:0,max:1,ticks:[0,.5,1],fmt:v=>Math.round(v*100)+'%',series:[{v:P.box,c:P.atk===0?ca:cb}]};
 }
 function buildSpark(){
   if(!P)return;
@@ -129,7 +128,7 @@ function buildSpark(){
     g.strokeStyle=COL.line;g.lineWidth=d;g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();}
   g.textAlign='center';g.textBaseline='top';
   const dur=P.raw.dur,xs=s=>L+pw*s/dur;
-  g.fillText('−16 s',xs(0)+14*d,H-B+6*d);g.fillText('shot',xs(GOAL_AT),H-B+6*d);
+  g.fillText('−16 s',xs(0)+14*d,H-B+6*d);g.fillText(P.raw.label.toLowerCase(),xs(GOAL_AT),H-B+6*d);
   g.setLineDash([3*d,3*d]);g.strokeStyle=COL.mute;g.beginPath();g.moveTo(xs(GOAL_AT),T);g.lineTo(xs(GOAL_AT),T+ph);g.stroke();g.setLineDash([]);
   for(const s of spec.series){
     g.strokeStyle=s.c;g.lineWidth=2*d;g.lineJoin='round';g.beginPath();
@@ -212,7 +211,7 @@ function draw(force){
   }
   cx.font=`700 ${Math.round(r*.95)}px system-ui,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
   for(const p of P.ps){
-    const [X,Y]=pt(lerp(p.x,k),lerp(p.y,k)),sh=p.team===P.atk&&p.num===P.shooter;
+    const [X,Y]=pt(lerp(p.x,k),lerp(p.y,k)),sh=p.team===P.atk&&p.num===P.player;
     cx.beginPath();
     if(p.team===0)cx.arc(X,Y,r,0,7);else cx.roundRect(X-r,Y-r,2*r,2*r,r*.3);
     cx.fillStyle=p.team===0?COL.aFill:COL.b;cx.fill();
@@ -221,11 +220,11 @@ function draw(force){
   }
   const [bX,bY]=pt(lerp(P.ball.x,k),lerp(P.ball.y,k));
   cx.beginPath();cx.arc(bX,bY,Math.max(4*DPR,S*.6),0,7);cx.fillStyle='#fff';cx.fill();cx.strokeStyle='#000';cx.lineWidth=DPR;cx.stroke();
-  if(t>=GOAL_AT+.1){cx.fillStyle='rgba(255,255,255,.92)';cx.font=`800 ${Math.round(Math.min(CW,CH)*.12)}px system-ui,sans-serif`;
-    cx.fillText('GOAL',CW/2,CH*(portrait?.5:.14));}
+  if(t>=GOAL_AT+.1){cx.fillStyle='rgba(255,255,255,.92)';cx.font=`800 ${Math.round(Math.min(CW,CH)*(P.raw.label.length>6?.08:.12))}px system-ui,sans-serif`;
+    cx.fillText(P.raw.label,CW/2,CH*(portrait?.5:.14));}
   if(rec){const fs=Math.round(CH*(portrait?.026:.05));cx.fillStyle='rgba(11,16,32,.72)';cx.fillRect(0,CH-fs*1.9,CW,fs*1.9);
     cx.fillStyle='#fff';cx.font=`600 ${fs}px system-ui,sans-serif`;cx.textAlign='left';cx.textBaseline='middle';
-    cx.fillText(`Goal ${cur+1} · cvcvka5.github.io/football-tracking-viewer`,fs*.7,CH-fs*.95);cx.textAlign='center';}
+    cx.fillText(`${PLAYS[cur].label} · Team ${PLAYS[cur].team==='Home'?'A':'B'} #${PLAYS[cur].player} · cvcvka5.github.io/football-tracking-viewer`,fs*.7,CH-fs*.95);cx.textAlign='center';}
   drawSpark(k);
   if(force||ki!==lastKi){lastKi=ki;hud(ki,ev);}
   $('scrub').value=Math.round(t/P.raw.dur*1000);
@@ -242,23 +241,35 @@ function hud(ki,ev){
   const bar=$('ctrlbar').children;bar[0].style.width=(s*100)+'%';bar[1].style.width=((1-s)*100)+'%';
   const car=P.carrier[ki],fr=P.freeAt[ki];
   $('free').textContent=car<0?'nobody has the ball':fr.length?fr.map(q=>'#'+P.ps[q].num).join(', '):'none';
-  $('at').textContent=Math.round(P.box[ki]*100)+'% held by the scorers';
+  $('at').textContent=Math.round(P.box[ki]*100)+'% held by the attackers';
   $('tick').textContent=ev?evText(ev):'';
   const T=P.raw,mt=T.clock-GOAL_AT+t,rel=t-GOAL_AT;
-  $('clock').textContent=`Half ${T.period}, ${Math.floor(mt/60)}:${String(Math.floor(mt%60)).padStart(2,'0')} · ${rel<0?(-rel).toFixed(1)+' s before the shot':'+'+rel.toFixed(1)+' s after the shot'}`;
+  $('clock').textContent=`Half ${T.period}, ${Math.floor(mt/60)}:${String(Math.floor(mt%60)).padStart(2,'0')} · ${rel<0?(-rel).toFixed(1)+' s before the '+T.label.toLowerCase():'+'+rel.toFixed(1)+' s after the shot'}`;
   $('scrub').setAttribute('aria-valuetext',$('clock').textContent);
 }
 
 /* ---------- control ---------- */
 function setPlaying(v){playing=v;$('play').textContent=v?'Pause':'Play';}
-function load(i,t0){
+const KIND_NAMES={goal:'Goals',shot:'Shots',box:'Box entries',turnover:'Balls won'},KIND_ONE={goal:'Goal',shot:'Shot',box:'Box entry',turnover:'Ball won'};
+let filterKind='goal',rawCache={},loadSeq=0;
+async function fetchPlay(id){
+  if(rawCache[id])return rawCache[id];
+  const r=await fetch('plays/'+id+'.json');if(!r.ok)throw new Error(r.status);
+  return rawCache[id]=await r.json();
+}
+async function load(i,t0){
   abortClip();
-  cur=i;
-  try{P=cache[i]||(cache[i]=build(PLAYS[i]));}catch(e){showError('This play could not be processed.');return;}
+  const seq=++loadSeq,meta=PLAYS[i];
+  if(meta.kind!==filterKind){filterKind=meta.kind;renderList();}
+  cur=i;markList();
+  let nb;
+  try{nb=cache[meta.id]||(cache[meta.id]=build(await fetchPlay(meta.id)));}
+  catch(e){if(seq===loadSeq)showError('This play could not be loaded.');return;}
+  if(seq!==loadSeq)return;
+  $('status').hidden=true;P=nb;
   t=reduce?GOAL_AT:0;lastKi=-1;setPlaying(!reduce);
-  document.querySelectorAll('#plays button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
-  const p=PLAYS[i],tm=p.team==='Home'?'A':'B';
-  const msg=`Goal ${i+1}: Team ${tm} number ${p.shooter} scores in minute ${Math.floor(p.clock/60)} after ${P.passes} passes in the 16 seconds before the shot.`;
+  const tm=meta.team==='Home'?'A':'B',nth=PLAYS.filter(x=>x.kind===meta.kind).indexOf(meta)+1;
+  const msg=`${KIND_ONE[meta.kind]} ${nth}: Team ${tm}, number ${meta.player}, minute ${Math.floor(meta.clock/60)}, after ${P.passes} passes by the team in the 16 seconds before.`;
   cv.setAttribute('aria-label','Animated top-down pitch. '+msg);$('sr').textContent=msg;
   if(t0!=null&&isFinite(t0)){t=Math.max(0,Math.min(P.raw.dur-.001,t0));setPlaying(false);}
   buildSpark();draw(true);syncHash();
@@ -268,20 +279,35 @@ function init(){
   $('status').hidden=false;$('statusText').textContent='Loading match data…';$('retry').hidden=true;
   fetch('plays.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{
     if(!Array.isArray(d)||!d.length)throw new Error('empty');
-    PLAYS=d;cache=[];setupUI();$('status').hidden=true;resize();
-    const h=new URLSearchParams(location.hash.slice(1)),g=parseInt(h.get('g'),10),tt=h.get('t');
-    load(g>=1&&g<=PLAYS.length?g-1:0,tt!=null&&tt!==''?parseFloat(tt):null);requestAnimationFrame(loop);
+    PLAYS=d;cache={};rawCache={};setupUI();resize();
+    const h=new URLSearchParams(location.hash.slice(1)),tt=h.get('t');
+    let i=PLAYS.findIndex(x=>x.id===h.get('p'));
+    if(i<0&&h.get('g'))i=PLAYS.findIndex(x=>x.id==='g'+String(h.get('g')).padStart(2,'0')); /* old links: #g=3 */
+    load(i>=0?i:0,tt!=null&&tt!==''?parseFloat(tt):null);requestAnimationFrame(loop);
   }).catch(()=>showError('Could not load the match data. Check your connection and try again.'));
 }
-let uiDone=false;
 function setupUI(){
-  if(uiDone){$('plays').textContent='';}
-  uiDone=true;
-  PLAYS.forEach((p,i)=>{const b=document.createElement('button');b.setAttribute('aria-pressed','false');
-    const a=document.createElement('span');a.textContent=`Goal ${i+1}`;
-    const m=document.createElement('span');m.className='meta';m.textContent=`Team ${p.team==='Home'?'A':'B'} · #${p.shooter} · ${Math.floor(p.clock/60)}'`;
-    b.append(a,m);b.onclick=()=>load(i);$('plays').appendChild(b);});
+  const k=$('kinds');k.textContent='';
+  for(const kind of Object.keys(KIND_NAMES)){
+    const n=PLAYS.filter(p=>p.kind===kind).length;if(!n)continue;
+    const b=document.createElement('button');b.dataset.kind=kind;b.textContent=`${KIND_NAMES[kind]} (${n})`;
+    b.onclick=()=>{filterKind=kind;renderList();const first=PLAYS.findIndex(p=>p.kind===kind);if(PLAYS[cur].kind!==kind)load(first);};
+    k.appendChild(b);
+  }
+  renderList();
 }
+function renderList(){
+  document.querySelectorAll('#kinds button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===filterKind)));
+  const box=$('plays');box.textContent='';let n=0;
+  PLAYS.forEach((p,i)=>{
+    if(p.kind!==filterKind)return;n++;
+    const b=document.createElement('button');b.dataset.i=i;b.setAttribute('aria-pressed',String(i===cur));
+    const a=document.createElement('span');a.textContent=`${KIND_ONE[p.kind]} ${n}`;
+    const m=document.createElement('span');m.className='meta';m.textContent=`Team ${p.team==='Home'?'A':'B'} · #${p.player} · ${Math.floor(p.clock/60)}'`;
+    b.append(a,m);b.onclick=()=>load(i);box.appendChild(b);
+  });
+}
+function markList(){document.querySelectorAll('#plays button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===cur)));}
 function loop(now){
   const d=Math.min((now-last)/1000,.1);last=now;
   if(playing&&P){t+=d*(rec?1:speed);if(t>=P.raw.dur){t=P.raw.dur-.001;setPlaying(false);syncHash();}draw(false);}
@@ -310,8 +336,8 @@ $('tTrail').onclick=e=>{showTrail=!showTrail;e.currentTarget.setAttribute('aria-
 $('scrub').oninput=e=>{if(!P)return;t=e.target.value/1000*P.raw.dur;draw(true);};
 $('scrub').onchange=syncHash;
 $('retry').onclick=init;
-function shareUrl(){return location.href.split('#')[0]+'#g='+(cur+1)+'&t='+t.toFixed(1);}
-function syncHash(){if(P)history.replaceState(null,'','#g='+(cur+1)+'&t='+t.toFixed(1));}
+function shareUrl(){return location.href.split('#')[0]+'#p='+PLAYS[cur].id+'&t='+t.toFixed(1);}
+function syncHash(){if(P)history.replaceState(null,'','#p='+PLAYS[cur].id+'&t='+t.toFixed(1));}
 $('share').onclick=async()=>{
   if(!P)return;const u=shareUrl(),b=$('share');
   try{await navigator.clipboard.writeText(u);b.textContent='Link copied';}
@@ -323,7 +349,7 @@ const clipMime=window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream?M
 if(clipMime)$('clip').hidden=false;
 function startClip(){
   if(rec||!P||!clipMime)return;
-  const mr=new MediaRecorder(cv.captureStream(30),{mimeType:clipMime,videoBitsPerSecond:4e6}),chunks=[],name=`goal-${cur+1}.${clipMime.includes('mp4')?'mp4':'webm'}`;
+  const mr=new MediaRecorder(cv.captureStream(30),{mimeType:clipMime,videoBitsPerSecond:4e6}),chunks=[],name=`${PLAYS[cur].id}.${clipMime.includes('mp4')?'mp4':'webm'}`;
   mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   mr.onstop=()=>{
     const a=document.createElement('a'),url=URL.createObjectURL(new Blob(chunks,{type:clipMime.split(';')[0]}));

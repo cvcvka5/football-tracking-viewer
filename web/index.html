@@ -19,10 +19,11 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>Goal build-ups from player tracking data</h1>
-  <p class="sub">Pick a goal and watch the 16 seconds before the shot. The tint shows which team would probably win the race to each patch of grass, and green rings mark teammates who were free for a pass.</p>
+  <h1>Football tracking data viewer</h1>
+  <p class="sub">Pick a play and watch the 16 seconds before it: a goal, a shot, a pass into the box or a ball won high up the pitch. The tint shows which team would probably win the race to each patch of grass, and green rings mark teammates who were free for a pass.</p>
 
-  <div class="plays" id="plays" role="group" aria-label="Choose a goal"></div>
+  <div class="row kinds" id="kinds" role="group" aria-label="Kind of play"></div>
+  <div class="plays" id="plays" role="group" aria-label="Choose a play"></div>
 
   <div class="stage">
     <canvas id="pitch" role="img" aria-label="Animated top-down pitch with player positions"></canvas>
@@ -36,7 +37,7 @@
     <span class="legend" aria-label="Legend">
       <span><span class="sw a"></span>Team A (circles)</span>
       <span><span class="sw b"></span>Team B (squares)</span>
-      <span>White ring: scorer</span>
+      <span>White ring: player of the moment</span>
     </span>
   </div>
   <div class="bar" id="ctrlbar" aria-hidden="true"><i style="width:50%"></i><i style="width:50%"></i></div>
@@ -66,7 +67,7 @@
   <footer>
     <p>Source code and data pipeline: <a href="https://github.com/cvcvka5/football-tracking-viewer">github.com/cvcvka5/football-tracking-viewer</a></p>
     <p>Space plays or pauses, the left and right arrow keys jump one second, and tapping the pitch also plays or pauses.</p>
-    <p>Data: Metrica Sports open sample data, Sample Game 2 (anonymised, 25 Hz tracking, shown at 12.5 Hz). Every play is flipped so the scoring team attacks the same goal: the right side on wide screens, the top on phones.</p>
+    <p>Data: Metrica Sports open sample data, Sample Game 2 (anonymised, 25 Hz tracking, shown at 12.5 Hz). Every play is flipped so the team in focus (the scorer, shooter, pass-maker or ball-winner) attacks the same goal: the right side on wide screens, the top on phones.</p>
     <p>Pitch control is a simplified time-to-intercept model. Each player keeps moving for 0.7 s, then runs straight to a point at 5 m/s, and a team's arrival time is its fastest player's. The chance a team controls the point comes from the gap between the two arrival times. Strong colour means a clear advantage, no colour means it's contested. It ignores the ball, player quality and fatigue, so it's a rough guide.</p>
     <p>A teammate counts as free when his team controls the ground he stands on with at least 60% probability no defender is within 2.5 m of the straight pass line from the player on the ball, and the pass is under 35 m.</p>
   </footer>

@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Build web/plays.json from the Metrica Sports open sample data (Sample Game 2).
+"""Build the play files for the viewer from the Metrica Sports open sample data (Sample Game 2).
 
-Cuts a window around every goal (16 s before the shot, 3 s after), halves the
-25 Hz tracking to 12.5 Hz and writes one JSON record per play.
+Writes web/plays.json (an index, one entry per play) and web/plays/<id>.json (the tracking for one
+play, fetched by the page when you pick it). A play is the 16 s before an event and 3 s after it:
+
+    goal / shot   every SHOT event
+    box           the first pass into the opponent's penalty box in a spell of 20 s
+    turnover      a ball won (RECOVERY) in the attacking 40% of the pitch, at most one per 15 s per team
+
+Tracking is cut from 25 Hz to 12.5 Hz. Plays where the ball is missing for too long are skipped.
 
 Usage:
     python pipeline/build_plays.py                      # clones the sample data into .cache/
@@ -21,9 +27,14 @@ import pandas as pd
 
 REPO_URL = "https://github.com/metrica-sports/sample-data.git"
 GAME = "Sample_Game_2"
-PRE_S, POST_S = 16.0, 3.0   # seconds before / after the shot
+PRE_S, POST_S = 16.0, 3.0   # seconds before / after the anchor event
 STEP = 2                    # keep every 2nd frame: 25 Hz -> 12.5 Hz
 MAX_BALL_GAPS = 100         # skip plays where the ball is missing for too long (e.g. free kicks)
+BOX_X, BOX_HALF_Y = 16.5 / 105, 20.16 / 68   # penalty box in 0..1 pitch coordinates
+ATTACK_THIRD = 0.4          # a turnover counts when won within this fraction of the pitch from the goal attacked
+BOX_GAP_S, TURN_GAP_S = 20.0, 15.0
+KINDS = {"goal": "g", "shot": "s", "box": "b", "turnover": "t"}
+LABELS = {"goal": "GOAL", "shot": "SHOT", "box": "BOX ENTRY", "turnover": "BALL WON"}
 
 
 def ensure_data(data_dir: Path) -> Path:
@@ -69,51 +80,129 @@ def shirt(value) -> str:
     return "" if pd.isna(value) else str(value).replace("Player", "").strip()
 
 
+def attack_directions(events: pd.DataFrame) -> dict[tuple[str, int], bool]:
+    """{(team, period): True if the team attacks towards x = 1}. Read from where each team's shots end up;
+    a (team, period) with no shots takes the opposite of the other team, or the other period flipped."""
+    shots = events[events.Type == "SHOT"]
+    out: dict[tuple[str, int], bool] = {}
+    for (team, period), g in shots.groupby(["Team", "Period"]):
+        out[(team, int(period))] = bool((g["End X"] > 0.5).mean() > 0.5)
+    other = {"Home": "Away", "Away": "Home"}
+    for team in ("Home", "Away"):
+        for period in (1, 2):
+            if (team, period) in out:
+                continue
+            if (other[team], period) in out:
+                out[(team, period)] = not out[(other[team], period)]
+            elif (team, 3 - period) in out:
+                out[(team, period)] = not out[(team, 3 - period)]
+    return out
+
+
+def in_box(x: float, y: float, right: bool) -> bool:
+    """Is (x, y) inside the penalty box at the end the team attacks?"""
+    if abs(y - 0.5) > BOX_HALF_Y:
+        return False
+    return x >= 1 - BOX_X if right else x <= BOX_X
+
+
+def select_plays(events: pd.DataFrame, dirs: dict[tuple[str, int], bool]) -> list[dict]:
+    """Choose the moments to cut: one dict per play with kind, team, period, anchor time, player, subtype."""
+    specs: list[dict] = []
+    ev = events.reset_index(drop=True)
+    for _, r in ev[ev.Type == "SHOT"].iterrows():
+        goal = "GOAL" in str(r.Subtype)
+        specs.append(dict(kind="goal" if goal else "shot", team=r.Team, period=int(r.Period),
+                          t=float(r["Start Time [s]"]), player=shirt(r["From"]),
+                          subtype="" if pd.isna(r.Subtype) else str(r.Subtype)))
+    last_box: dict[str, float] = {}
+    for _, r in ev[ev.Type == "PASS"].iterrows():
+        d = dirs.get((r.Team, int(r.Period)))
+        if d is None or pd.isna(r["End X"]):
+            continue
+        t_end = float(r["End Time [s]"])
+        if in_box(r["End X"], r["End Y"], d) and not in_box(r["Start X"], r["Start Y"], d):
+            if t_end - last_box.get(r.Team, -1e9) >= BOX_GAP_S:
+                specs.append(dict(kind="box", team=r.Team, period=int(r.Period), t=t_end,
+                                  player=shirt(r.To) or shirt(r["From"]), subtype=""))
+            last_box[r.Team] = t_end
+    last_turn: dict[str, float] = {}
+    for _, r in ev[ev.Type == "RECOVERY"].iterrows():
+        d = dirs.get((r.Team, int(r.Period)))
+        if d is None or pd.isna(r["Start X"]):
+            continue
+        near = (1 - r["Start X"]) if d else r["Start X"]
+        t0 = float(r["Start Time [s]"])
+        if near <= ATTACK_THIRD and t0 - last_turn.get(r.Team, -1e9) >= TURN_GAP_S:
+            specs.append(dict(kind="turnover", team=r.Team, period=int(r.Period), t=t0,
+                              player=shirt(r["From"]), subtype="" if pd.isna(r.Subtype) else str(r.Subtype)))
+            last_turn[r.Team] = t0
+    specs.sort(key=lambda s: s["t"])
+    return specs
+
+
+def build_play(spec: dict, time_s, home, away, events: pd.DataFrame, dirs) -> dict | None:
+    t0, t1 = spec["t"] - PRE_S, spec["t"] + POST_S
+    idx = np.where((time_s >= t0) & (time_s <= t1))[0][::STEP]
+    if len(idx) < 10:
+        return None
+    ball = home["Ball"][idx]
+    if np.isnan(ball[:, 0]).sum() > MAX_BALL_GAPS:
+        return None
+    window = events[
+        (events["Start Time [s]"] >= t0) & (events["Start Time [s]"] <= t1)
+        & events.Type.isin(["PASS", "SHOT", "RECOVERY", "BALL LOST", "CHALLENGE", "SET PIECE"])
+    ]
+    return {
+        **spec,
+        "flip": not dirs[(spec["team"], spec["period"])],   # the page wants the focus team to attack towards +x
+        "label": LABELS[spec["kind"]],
+        "clock": round(spec["t"]),
+        "dur": round(t1 - t0, 2),
+        "n": len(idx),
+        "home": pack_players(home, idx),
+        "away": pack_players(away, idx),
+        "ball": [clean(ball[:, 0]), clean(ball[:, 1])],
+        "events": [
+            [round(float(r["Start Time [s]"] - t0), 2), r.Team, r.Type,
+             "" if pd.isna(r.Subtype) else str(r.Subtype), shirt(r["From"]), shirt(r.To)]
+            for _, r in window.iterrows()
+        ],
+    }
+
+
 def build_plays(game_dir: Path) -> list[dict]:
     prefix = game_dir / f"{GAME}_"
     time_s, home = load_tracking(Path(f"{prefix}RawTrackingData_Home_Team.csv"))
     _, away = load_tracking(Path(f"{prefix}RawTrackingData_Away_Team.csv"))
     events = pd.read_csv(f"{prefix}RawEventsData.csv")
-    goals = events[(events.Type == "SHOT") & events.Subtype.str.contains("GOAL", na=False)]
-
-    plays = []
-    for _, goal in goals.iterrows():
-        shot_t = float(goal["Start Time [s]"])
-        t0, t1 = shot_t - PRE_S, shot_t + POST_S
-        idx = np.where((time_s >= t0) & (time_s <= t1))[0][::STEP]
-        ball = home["Ball"][idx]
-        if np.isnan(ball[:, 0]).sum() > MAX_BALL_GAPS:
-            print(f"skip {goal.Team} goal at {shot_t:.0f}s: ball missing too often", file=sys.stderr)
+    dirs = attack_directions(events)
+    plays, counts = [], {k: 0 for k in KINDS}
+    for spec in select_plays(events, dirs):
+        play = build_play(spec, time_s, home, away, events, dirs)
+        if play is None:
+            print(f"skip {spec['kind']} by {spec['team']} at {spec['t']:.0f}s: not enough ball data", file=sys.stderr)
             continue
-        window_events = events[
-            (events["Start Time [s]"] >= t0)
-            & (events["Start Time [s]"] <= t1)
-            & events.Type.isin(["PASS", "SHOT", "RECOVERY", "BALL LOST", "CHALLENGE", "SET PIECE"])
-        ]
-        plays.append({
-            "team": goal.Team,
-            "period": int(goal.Period),
-            "clock": round(shot_t),
-            "shooter": shirt(goal["From"]),
-            "subtype": goal.Subtype,
-            "dur": round(t1 - t0, 2),
-            "n": len(idx),
-            "home": pack_players(home, idx),
-            "away": pack_players(away, idx),
-            "ball": [clean(ball[:, 0]), clean(ball[:, 1])],
-            "events": [
-                [round(float(r["Start Time [s]"] - t0), 2), r.Team, r.Type,
-                 "" if pd.isna(r.Subtype) else str(r.Subtype), shirt(r["From"]), shirt(r.To)]
-                for _, r in window_events.iterrows()
-            ],
-        })
+        counts[spec["kind"]] += 1
+        play["id"] = f"{KINDS[spec['kind']]}{counts[spec['kind']]:02d}"
+        plays.append(play)
     return plays
 
 
+INDEX_KEYS = ("id", "kind", "team", "period", "clock", "player", "subtype", "label")
+
+
 def write_json(plays: list[dict], out: Path) -> None:
-    """One array, one play per line: diff-friendly and easy to fetch() in the browser."""
+    """Write the index to `out` and each play to <out dir>/plays/<id>.json."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    body = ",\n".join(json.dumps(p, separators=(",", ":")) for p in plays)
+    folder = out.parent / "plays"
+    folder.mkdir(exist_ok=True)
+    for old in folder.glob("*.json"):
+        old.unlink()
+    for p in plays:
+        (folder / f"{p['id']}.json").write_text(json.dumps(p, separators=(",", ":")), encoding="utf-8")
+    index = [{k: p[k] for k in INDEX_KEYS} for p in plays]
+    body = ",\n".join(json.dumps(i, separators=(",", ":")) for i in index)
     out.write_text("[\n" + body + "\n]\n", encoding="utf-8")
 
 
@@ -128,7 +217,9 @@ def main() -> None:
     if not plays:
         sys.exit("No plays produced.")
     write_json(plays, args.out)
-    print(f"Wrote {len(plays)} plays to {args.out} ({args.out.stat().st_size / 1024:.0f} KB)")
+    size = sum(f.stat().st_size for f in (args.out.parent / "plays").glob("*.json"))
+    by = {k: sum(p["kind"] == k for p in plays) for k in KINDS}
+    print(f"Wrote {len(plays)} plays {by} to {args.out.parent} ({size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

@@ -6,3 +6,4 @@ __pycache__/
 .DS_Store
 # generated from the Metrica sample data by pipeline/build_plays.py
 web/plays.json
+web/plays/

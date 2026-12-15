@@ -52,3 +52,7 @@ footer a{color:var(--focus)}
 .chartrow{margin:12px 0 4px}
 .chartrow button{min-height:36px;padding:4px 12px;font-size:.875rem}
 #spark{cursor:pointer}
+
+.kinds{margin:0 0 8px}
+.kinds button{min-height:40px}
+#plays{max-height:210px;overflow:auto;padding:2px}
