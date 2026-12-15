@@ -6,14 +6,32 @@
  *   - From there he runs straight to the point at `vmax` m/s: tti = react + distance / vmax.
  *   - Each team's arrival time at a point is its fastest player's tti.
  *   - P(team 0 controls the point) = logistic((t1 - t0) / sigma).
- * The ball is ignored. pipeline/pitch_control.py is a NumPy twin that the tests compare against.
+ * By default the ball is ignored. With mode "ball" the ball takes dist / vball seconds to reach the point and
+ * each team then gains control at a rate that depends on how early it arrives (closer to Spearman 2017).
+ * pipeline/pitch_control.py is a NumPy twin that the tests compare against.
+ * docs/model-fit.md says how well either variant predicts real passes (not clearly better than a base rate).
  */
 (function (root) {
   "use strict";
-  const PARAMS = { react: 0.7, vmax: 5.0, sigma: 0.7, lane: 2.5, openAt: 0.6, carrier: 3.0, maxPass: 35 };
+  const PARAMS = { react: 0.7, vmax: 5.0, sigma: 0.7, lam: 4.3, vball: 15.0, lane: 2.5, openAt: 0.6, carrier: 3.0, maxPass: 35 };
+
+  const DT = 0.1, STEPS = 40;
+  const sig = (v) => 1 / (1 + Math.exp(-v));
+
+  /* P(team 0) when the ball reaches the point after tb seconds and the teams arrive at t0 and t1. */
+  function ballControl(t0, t1, tb, p) {
+    let p0 = 0, p1 = 0;
+    for (let i = 0; i < STEPS; i++) {
+      const t = tb + i * DT, rest = 1 - p0 - p1;
+      p0 += rest * sig((t - t0) / p.sigma) * p.lam * DT;
+      p1 += rest * sig((t - t1) / p.sigma) * p.lam * DT;
+    }
+    const s = p0 + p1;
+    return s > 1e-12 ? p0 / s : 0.5;
+  }
 
   /* players: { n, x, y, vx, vy, team } as arrays. Fills out[gy * gx_n + gx] with P(team 0). */
-  function controlGrid(pl, GX, GY, PW, PH, out, prm) {
+  function controlGrid(pl, GX, GY, PW, PH, out, prm, ball) {
     const p = prm || PARAMS, n = pl.n, cw = PW / GX, ch = PH / GY;
     const sx = new Float64Array(n), sy = new Float64Array(n);
     for (let q = 0; q < n; q++) {
@@ -31,7 +49,10 @@
           if (pl.team[q] === 0) { if (d < d0) d0 = d; } else if (d < d1) d1 = d;
         }
         const t0 = Math.sqrt(d0) * inv, t1 = Math.sqrt(d1) * inv;
-        out[gy * GX + gx] = 1 / (1 + Math.exp(-(t1 - t0) / p.sigma));
+        if (ball) {
+          const tb = Math.hypot(cx - ball[0], cy - ball[1]) / p.vball;
+          out[gy * GX + gx] = ballControl(t0, t1, tb, p);
+        } else out[gy * GX + gx] = sig((t1 - t0) / p.sigma);
       }
     }
     return out;
@@ -100,7 +121,7 @@
     return { carrier: car, free };
   }
 
-  const api = { PARAMS, controlGrid, controlAt, summarise, freePlayers, segDist };
+  const api = { PARAMS, ballControl, controlGrid, controlAt, summarise, freePlayers, segDist };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PitchControl = api;
 })(typeof window !== "undefined" ? window : globalThis);

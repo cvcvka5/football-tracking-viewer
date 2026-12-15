@@ -57,8 +57,11 @@ def test_box_control_sides_add_to_one():
 def test_browser_model_matches_numpy_twin(tmp_path):
     x, y, vx, vy, team = squad(np.random.default_rng(4))
     grid = pc.control_grid(x, y, vx, vy, team, 70, 45)
+    ball = (52.0, 30.0)
+    bgrid = pc.control_grid(x, y, vx, vy, team, 70, 45, ball=ball, mode="ball")
     fixture = tmp_path / "fixture.json"
     fixture.write_text(json.dumps({
+        "ball": list(ball), "ballGrid": bgrid.ravel().tolist(),
         "x": x.tolist(), "y": y.tolist(), "vx": vx.tolist(), "vy": vy.tolist(), "team": team.tolist(),
         "gx": 70, "gy": 45, "grid": grid.ravel().tolist(), "box0": pc.box_control(grid, 0),
     }))
@@ -66,3 +69,19 @@ def test_browser_model_matches_numpy_twin(tmp_path):
                          capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
     assert res.stdout.startswith("ok")
+
+
+def test_ball_model_stays_in_range_and_favours_the_team_near_the_ball():
+    x, y, vx, vy, team = squad(np.random.default_rng(5))
+    g = pc.control_grid(x, y, vx, vy, team, ball=(30.0, 34.0), mode="ball")
+    assert 0.0 <= g.min() and g.max() <= 1.0
+    # the team that gets to a point first wins it, whether or not the ball is close
+    first = pc.control_grid([30, 50], [34, 34], [0, 0], [0, 0], [0, 1], ball=(31, 34), mode="ball")
+    assert first[22, 20] > 0.9 and first[22, 50] < 0.1
+
+
+def test_ball_model_swaps_teams_symmetrically():
+    x, y, vx, vy, team = squad(np.random.default_rng(6))
+    a = pc.control_grid(x, y, vx, vy, team, ball=(40, 30), mode="ball")
+    b = pc.control_grid(x, y, vx, vy, 1 - team, ball=(40, 30), mode="ball")
+    assert np.allclose(a, 1.0 - b)

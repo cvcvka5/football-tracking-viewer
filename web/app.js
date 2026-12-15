@@ -6,7 +6,7 @@ const COL={a:tok('--a'),aFill:tok('--a-fill'),b:tok('--b'),onB:tok('--on-b'),tur
 const $=id=>document.getElementById(id);
 const cv=$('pitch'),cx=cv.getContext('2d'),sp=$('spark'),sx=sp.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let PLAYS=[],cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
+let PLAYS=[],cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
 let S=1,CW=0,CH=0,DPR=1,portrait=false,base=null,ctl=null,ctlg=null,img=null,sparkBuf=null;
 
 /* ---------- data prep ---------- */
@@ -53,7 +53,7 @@ function build(raw){
   const area=[new Float32Array(n),new Float32Array(n)],line=[new Float32Array(n),new Float32Array(n)];
   for(let k=0;k<n;k++){
     for(let q=0;q<N;q++){pl.x[q]=ps[q].x[k];pl.y[q]=ps[q].y[k];pl.vx[q]=ps[q].vx[k];pl.vy[q]=ps[q].vy[k];}
-    PC.controlGrid(pl,GX,GY,PW,PH,g);
+    PC.controlGrid(pl,GX,GY,PW,PH,g,null,useBall?[ball.x[k],ball.y[k]]:null);
     const off=k*GXY;for(let i=0;i<GXY;i++)ctrlGrid[off+i]=Math.round(g[i]*255);
     const sm=PC.summarise(g,GX,GY,PW,PH,atk);share[k]=sm.share;box[k]=sm.box;
     const fp=PC.freePlayers(pl,ball.x[k],ball.y[k],atk);carrier[k]=fp.carrier;freeAt.push(fp.free);
@@ -319,6 +319,7 @@ $('play').onclick=toggle;
 cv.onclick=toggle;
 $('restart').onclick=()=>{if(!P||rec)return;t=0;setPlaying(true);draw(true);};
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+$('tBall').onclick=e=>{useBall=!useBall;e.currentTarget.setAttribute('aria-pressed',String(useBall));cache={};load(cur,t);};
 $('tCtrl').onclick=e=>{showCtrl=!showCtrl;e.currentTarget.setAttribute('aria-pressed',String(showCtrl));draw(true);};
 $('tFree').onclick=e=>{showFree=!showFree;e.currentTarget.setAttribute('aria-pressed',String(showFree));draw(true);};
 $('tShape').onclick=e=>{showShape=!showShape;e.currentTarget.setAttribute('aria-pressed',String(showShape));draw(true);};

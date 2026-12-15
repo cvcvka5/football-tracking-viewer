@@ -12,6 +12,14 @@ let worst = 0;
 for (let i = 0; i < out.length; i++) worst = Math.max(worst, Math.abs(out[i] - fx.grid[i]));
 if (worst > 1e-5) throw new Error("grid differs from the Python twin by " + worst);
 
+if (fx.ballGrid) {
+  const bout = new Float32Array(fx.gx * fx.gy);
+  PC.controlGrid(pl, fx.gx, fx.gy, 105, 68, bout, null, fx.ball);
+  let bw = 0;
+  for (let i = 0; i < bout.length; i++) bw = Math.max(bw, Math.abs(bout[i] - fx.ballGrid[i]));
+  if (bw > 1e-5) throw new Error("ball-aware grid differs from the Python twin by " + bw);
+}
+
 const sum = PC.summarise(out, fx.gx, fx.gy, 105, 68, 0);
 if (Math.abs(sum.box - fx.box0) > 1e-5) throw new Error("box control differs: " + sum.box + " vs " + fx.box0);
 
