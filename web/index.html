@@ -39,6 +39,7 @@
     <div class="status" id="status" role="status"><span id="statusText">Loading match data…</span><button id="retry" hidden>Try again</button></div>
   </div>
   <div class="row chartrow" role="group" aria-label="Chart"><button data-chart="box" aria-pressed="true">Penalty box</button><button data-chart="area" aria-pressed="false">Compactness</button><button data-chart="line" aria-pressed="false">Defensive line</button><button data-chart="press" aria-pressed="false">Pressure</button></div>
+  <div class="row" id="cams" role="group" aria-label="3D camera" hidden><button data-cam="tactical" aria-pressed="true">Tactical</button><button data-cam="broadcast" aria-pressed="false">Broadcast</button><button data-cam="follow" aria-pressed="false">Follow ball</button><span class="note">Drag to turn, scroll to zoom. Heights are for drawing only.</span></div>
   <canvas id="spark" role="img" aria-label="Chart over time. Click to jump to a moment or an event."></canvas>
 
   <details id="matchview" class="matchview">
@@ -74,6 +75,7 @@
     </div>
     <span class="spacer"></span>
     <div class="grp" role="group" aria-label="Display options">
+      <button id="tView" aria-pressed="false" title="See the play from a camera you can move. Player positions are real; players are drawn larger than life and the ball stays on the ground, since the data has no ball height.">3D view</button>
       <button id="tCtrl" aria-pressed="true">Pitch control</button>
       <button id="tOpt" aria-pressed="true" title="At each pass, compare it with the best open forward option. A rule of thumb: control of the spot times metres gained.">Pass options</button>
       <button id="tRuns" aria-pressed="true" title="Forward runs of attackers without the ball: at least 5 m/s for 1 s, 8 m gained. Solid: a run in behind the offside line.">Runs</button>
@@ -105,6 +107,7 @@
 <script src="lib/query.js"></script>
 <script src="lib/ingest.js"></script>
 <script src="app.js"></script>
+<script src="view3d.js"></script>
 <script src="match.js"></script>
 </body>
 </html>

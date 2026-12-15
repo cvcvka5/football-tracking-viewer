@@ -177,6 +177,8 @@ const lerp=(a,k)=>{const i=Math.floor(k),j=Math.min(i+1,a.length-1);return a[i]+
 function draw(force){
   if(!P||!base)return;
   const k=Math.min(t/P.dt,P.n-1.001),ki=Math.floor(k);
+  let ev=null;for(const e of P.events){if(e.t<=t)ev=e;else break;}
+  if(view3D){draw3D(k,ki);drawSpark(k);if(force||ki!==lastKi){lastKi=ki;hud(ki,ev);}$('scrub').value=Math.round(t/P.raw.dur*1000);return;}
   cx.drawImage(base,0,0);
   if(showCtrl){
     const off=ki*GX*GY,d=img.data;
@@ -198,7 +200,6 @@ function draw(force){
       }
     }
   }
-  let ev=null;for(const e of P.events){if(e.t<=t)ev=e;else break;}
   if(ev&&ev.type==='PASS'&&ev.to){
     const a=P.ps.find(p=>p.team===ev.team&&p.num===ev.from),b=P.ps.find(p=>p.team===ev.team&&p.num===ev.to);
     if(a&&b){const [x0,y0]=pt(lerp(a.x,k),lerp(a.y,k)),[x1,y1]=pt(lerp(b.x,k),lerp(b.y,k));
@@ -264,8 +265,16 @@ function draw(force){
   }
   const [bX,bY]=pt(lerp(P.ball.x,k),lerp(P.ball.y,k));
   cx.beginPath();cx.arc(bX,bY,Math.max(4*DPR,S*.6),0,7);cx.fillStyle='#fff';cx.fill();cx.strokeStyle='#000';cx.lineWidth=DPR;cx.stroke();
+  goalLabel();capBar();
+  drawSpark(k);
+  if(force||ki!==lastKi){lastKi=ki;hud(ki,ev);}
+  $('scrub').value=Math.round(t/P.raw.dur*1000);
+}
+function goalLabel(){
   if(t>=GOAL_AT+.1){cx.fillStyle='rgba(255,255,255,.92)';cx.font=`800 ${Math.round(Math.min(CW,CH)*(P.raw.label.length>6?.08:.12))}px system-ui,sans-serif`;
     cx.fillText(P.raw.label,CW/2,CH*(portrait?.5:.14));}
+}
+function capBar(){
   if(rec){const cap=`${PLAYS[cur].label} · Team ${PLAYS[cur].team==='Home'?'A':'B'} #${PLAYS[cur].player} · cvcvka5.github.io/football-tracking-viewer`;
     let fs=Math.round(CH*(portrait?.026:.05));
     cx.font=`600 ${fs}px system-ui,sans-serif`;
@@ -273,9 +282,6 @@ function draw(force){
     cx.fillStyle='rgba(11,16,32,.72)';cx.fillRect(0,CH-fs*1.9,CW,fs*1.9);
     cx.fillStyle='#fff';cx.textAlign='left';cx.textBaseline='middle';
     cx.fillText(cap,fs*.7,CH-fs*.95);cx.textAlign='center';}
-  drawSpark(k);
-  if(force||ki!==lastKi){lastKi=ki;hud(ki,ev);}
-  $('scrub').value=Math.round(t/P.raw.dur*1000);
 }
 function drawSpark(k){
   if(!sparkBuf)return;
@@ -481,6 +487,7 @@ function showPlayer(p){
 }
 $('pitch').addEventListener('click',e=>{
   if(!P)return;
+  if(view3D){if(!dragged3D)toggle();return;}
   const r=$('pitch').getBoundingClientRect(),X=(e.clientX-r.left)*(CW/r.width),Y=(e.clientY-r.top)*(CH/r.height);
   const k=Math.max(0,Math.min(P.n-1,Math.round(t/P.dt)));
   let best=null,bd=Math.max(18*DPR,S*3);

@@ -205,3 +205,28 @@ def test_loading_the_wrong_files_explains_what_is_missing(page, site):
     text = page.inner_text("#ownmsg")
     assert "Missing: home, away" in text and "events" in text
     assert page.evaluate("MATCH") == "m2"          # nothing changed
+
+
+def test_3d_view_draws_orbits_and_leaves_the_2d_view_alone(page, site):
+    ready(page, site + "/index.html")
+    page.evaluate("setPlaying(false);t=13;draw(true)")
+    flat = page.evaluate("document.getElementById('pitch').toDataURL()")
+    page.click("#tView")
+    assert page.is_visible("#cams")
+    three = page.evaluate("document.getElementById('pitch').toDataURL()")
+    assert three != flat
+    page.locator("#pitch").scroll_into_view_if_needed()
+    page.wait_for_timeout(300)
+    bb = page.locator("#pitch").bounding_box()
+    x, y = bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 100, y + 30, steps=5)
+    page.mouse.up()
+    assert page.evaluate("cam.yaw") != 0                           # dragging turned the camera
+    assert page.evaluate("playing") is False                       # and did not count as a click on the pitch
+    page.click("[data-cam=follow]")
+    page.click("#tView")
+    assert not page.is_visible("#cams")
+    page.evaluate("t=13;draw(true)")
+    assert page.evaluate("view3D") is False                        # back on the flat pitch

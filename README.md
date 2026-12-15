@@ -25,6 +25,7 @@ Live demo: https://cvcvka5.github.io/football-tracking-viewer/
 
 | Feature | What it does |
 |---|---|
+| 3D view | The same play from a camera you can turn and zoom, with Tactical, Broadcast and Follow ball presets. Player positions are the tracking data. |
 | Pitch control | A tint for which team would probably reach each spot first, with an optional ball-aware version. |
 | Free players | Green rings on teammates who were open for a pass. |
 | Pass options | At each pass, the pass played (white line) against the best open forward option (dashed amber), with a value for each. |
@@ -52,6 +53,10 @@ Everything below is rendered by the viewer itself, with `pipeline/make_docs.py`.
 <td width="50%"><img src="docs/img/search.gif" alt="Searching plays with a query"><br><sub>Search. Every term is a computed filter, and a word it doesn't know is reported.</sub></td>
 </tr>
 </table>
+
+The 3D view turns the same play into something you can orbit. Drag to turn, scroll to zoom.
+
+![Orbiting a play in the 3D view](docs/img/view3d.gif)
 
 ![The viewer with a player picked](docs/img/page.png)
 
@@ -158,6 +163,8 @@ make docs     # regenerate the README images (needs Playwright and ffmpeg)
 CI builds the data, runs the tests and a Lighthouse check, and deploys to GitHub Pages. `node tests/js/ingest.parity.js <game dir> <built data dir>` checks that the in-browser reader gives the same plays, events and stats as the pipeline. It does on both sample games and on the example, with coordinates agreeing to 0.001.
 
 ## Limits
+
+The 3D view is drawn on a plain canvas with a perspective projection, not WebGL. Players are drawn larger than life so they stay readable, and the ball always sits on the ground because the tracking data has no ball height.
 
 The model ignores player quality, fatigue and acceleration, and "free" is a geometric rule, not a prediction that the pass would have worked. A run is a speed-and-distance rule, so it also flags runs that were never an option. This is two anonymised matches, so none of it says anything general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem and this project does not touch it. Sample Game 3 of the Metrica data uses a different format and is not read.
 

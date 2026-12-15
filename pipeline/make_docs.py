@@ -177,6 +177,19 @@ def main() -> None:
             pg.close()
             gif(frames, img / "loader.gif", width=640, fps=4, colours=96)
 
+        # 8. the 3D view: a slow orbit round a goal
+        if want("view3d"):
+            pg = page("#m=m2&p=g03")
+            pg.click("#tView")
+            pg.click("[data-cam=broadcast]")
+            toggles(pg, tOff=False)
+            frames = []
+            for i in range(36):
+                pg.evaluate(f"cam.yaw={-34 + i * 1.8};cam.el={28 + 14 * (i / 35)};cam.dist={118 - 14 * (i / 35)};t={4 + i * 0.26};draw(true)")
+                frames.append(pitch_shot(pg))
+            pg.close()
+            gif(frames, img / "view3d.gif", width=520, fps=8, colours=48)
+
         b.close()
     srv.shutdown()
 

@@ -92,3 +92,5 @@ footer a{color:var(--focus)}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
 #ownmsg.err{color:#ff9a8a}
 .embed .own{display:none}
+#cams[hidden]{display:none}
+.embed #tView,.embed #cams{display:none}
