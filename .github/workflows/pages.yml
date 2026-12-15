@@ -78,6 +78,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt playwright Pillow
       - run: playwright install --with-deps chromium
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Build play data from the open Metrica sample data
         run: python pipeline/build_plays.py --out web/plays.json
       - name: Share pages, social images and MP4 clips for the goals
