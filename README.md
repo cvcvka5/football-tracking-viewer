@@ -41,10 +41,6 @@ On a phone the pitch turns vertical:
 
 The model ignores the ball, player quality and fatigue, so don't read much into the percentages. A proper pitch-control model such as Spearman's would do better. The data is one anonymised match and four goals, which says nothing general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem, and this project doesn't touch it.
 
-## Deploying to GitHub Pages
-
-Push the repo to GitHub, set Settings > Pages > Source to "GitHub Actions", then push to `main`. The workflow runs the tests, builds the data and publishes `web/`.
-
 ## Data
 
 Metrica Sports open sample data: https://github.com/metrica-sports/sample-data (Sample Game 2). The data isn't in this repo, and `plays.json` is a derived excerpt, so it's generated on build and ignored by git. Metrica's repo doesn't state a licence, so check their terms before using the data or the published site commercially.
