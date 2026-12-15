@@ -116,7 +116,7 @@ Physical stats use positions over a 0.4 s window. Speeds above 11 m/s are treate
 
 ## Limits
 
-The pressing, run and timeline views are descriptive. Across both matches, a lost ball came back within 5 s about 20% of the time with no teammate within 8 m and about 30% with two or more nearby, a real but modest gap on 436 losses, so read the pressing table as context, not proof. A run is a speed-and-distance rule, so it also flags runs that were never an option for a pass.
+The pressing, run and timeline views are descriptive. Across both matches, a lost ball came back within 5 s about 20% of the time with no teammate within 8 m and about 30% with two or more nearby, a real but modest gap on 439 losses, so read the pressing table as context, not proof. A run is a speed-and-distance rule, so it also flags runs that were never an option for a pass.
 
 The model ignores player quality, fatigue and acceleration, and "free" is a geometric rule, not a prediction that the pass would have worked. This is two anonymised matches, so none of it says anything general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem and this project does not touch it.
 
