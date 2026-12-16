@@ -2,7 +2,7 @@ const test = require("node:test"), assert = require("node:assert");
 const I = require("../../web/lib/ingest.js");
 
 /* A tiny game in Metrica's layout: 3 players per team + ball, 25 Hz, 40 s. Home attacks +x in period 1. */
-function tracking(team, frames = 1000) {
+function tracking(team, frames = 1000, ballFrom = 0) {   // ball columns empty before ballFrom seconds
   const names = ["Player1", "Player2", "Player3"];
   const l0 = ",,," + (team + ",,").repeat(3) + ",";
   const l1 = ",,,1,,2,,3,,,";
@@ -10,7 +10,8 @@ function tracking(team, frames = 1000) {
   const rows = [];
   for (let f = 0; f < frames; f++) {
     const t = ((f + 1) / 25).toFixed(2), x = (0.2 + 0.6 * f / frames).toFixed(4);
-    rows.push(`1,${f + 1},${t},${x},0.5,${x},0.4,${x},0.6,${x},0.5,`);
+    const ball = (f + 1) / 25 < ballFrom ? "," : `${x},0.5`;
+    rows.push(`1,${f + 1},${t},${x},0.5,${x},0.4,${x},0.6,${ball},`);
   }
   return [l0, l1, l2, ...rows].join("\n");
 }
@@ -37,8 +38,20 @@ test("a small game becomes goal and shot plays with features", () => {
   assert.equal(g.kind, "goal"); assert.equal(g.player, "3"); assert.equal(g.flip, false);
   assert.deepEqual(Object.keys(g.home), ["1", "2", "3"]);
   assert.equal(g.feat.crosses, 1); assert.equal(g.feat.passes, 2);
-  assert.equal(g.ball[0].length, g.n);
-  assert.deepEqual(Object.keys(I.indexOf(plays)[0]), ["id", "kind", "team", "period", "clock", "player", "subtype", "label", "feat"]);
+  assert.equal(g.ball[0].length, g.n); assert.equal(g.at, 16);
+  assert.deepEqual(Object.keys(I.indexOf(plays)[0]), ["id", "kind", "team", "period", "clock", "at", "player", "subtype", "label", "feat"]);
+});
+
+test("a play whose ball data starts late is cut, not dropped", () => {
+  const h = I.parseTracking(tracking("Home", 1000, 24)), a = I.parseTracking(tracking("Away", 1000, 24));
+  const { plays, skipped } = I.buildPlays(h, a, I.parseEvents(EV));
+  assert.deepEqual(plays.map((p) => p.id), ["g01", "s01"]);   // the box entry at 26 s would keep only 2 s
+  const g = plays[0];
+  assert.ok(g.at >= 5.9 && g.at <= 6.05, `goal at ${g.at}`);
+  assert.ok(Math.abs(g.dur - (g.at + 3)) <= 0.01);
+  assert.notEqual(g.ball[0][0], null);
+  assert.equal(plays[1].at, 16);   // the shot misses only 6 s of ball, under MAX_BALL_GAPS: not cut
+  assert.deepEqual(skipped.map((s) => s.kind), ["box"]);
 });
 
 test("clear errors for the wrong layout", () => {

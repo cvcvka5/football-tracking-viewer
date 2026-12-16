@@ -16,11 +16,11 @@
  */
 (function (root) {
   "use strict";
-  const PRE_S = 16, POST_S = 3, STEP = 2, MAX_BALL_GAPS = 100;
+  const PRE_S = 16, POST_S = 3, STEP = 2, MAX_BALL_GAPS = 100, MIN_PRE_S = 5, BALL_GAP_S = 1;
   const BOX_X = 16.5 / 105, BOX_HALF_Y = 20.16 / 68, ATTACK_THIRD = 0.4, BOX_GAP_S = 20, TURN_GAP_S = 15;
   const KINDS = { goal: "g", shot: "s", box: "b", turnover: "t" };
   const LABELS = { goal: "GOAL", shot: "SHOT", box: "BOX ENTRY", turnover: "BALL WON" };
-  const INDEX_KEYS = ["id", "kind", "team", "period", "clock", "player", "subtype", "label", "feat"];
+  const INDEX_KEYS = ["id", "kind", "team", "period", "clock", "at", "player", "subtype", "label", "feat"];
   const PW = 105, PH = 68, HZ = 25;
 
   class IngestError extends Error {}
@@ -310,18 +310,38 @@
   }
   const EVENT_TYPES = new Set(["PASS", "SHOT", "RECOVERY", "BALL LOST", "CHALLENGE", "SET PIECE"]);
 
+  /* Same rule as ball_start in pipeline/build_plays.py: first sampled frame to keep, or null. */
+  function ballStart(missing, rel) {
+    const longRun = Math.ceil(BALL_GAP_S * 25 / STEP);
+    let start = 0, run = 0, last = -1;
+    for (let k = 0; k < rel.length && rel[k] <= 0; k++) {
+      run = missing[k] ? run + 1 : 0;
+      if (run >= longRun) start = k + 1;
+      last = k;
+    }
+    if (last < 0 || missing[last] || start > last || -rel[start] < MIN_PRE_S) return null;
+    return start;
+  }
+
   function buildPlay(spec, home, away, events, dirs) {
-    const t0 = spec.t - PRE_S, t1 = spec.t + POST_S;
-    const [a, b] = range(home.time, t0, t1), idx = [];
+    let t0 = spec.t - PRE_S;
+    const t1 = spec.t + POST_S;
+    const [a, b] = range(home.time, t0, t1);
+    let idx = [];
     for (let i = a; i <= b; i += STEP) idx.push(i);
     if (idx.length < 10) return null;
     const ball = home.tracks.Ball;
     let gaps = 0;
     for (const i of idx) if (Number.isNaN(ball[2 * i])) gaps++;
-    if (gaps > MAX_BALL_GAPS) return null;
+    if (gaps > MAX_BALL_GAPS) {
+      const k = ballStart(idx.map((i) => Number.isNaN(ball[2 * i])), idx.map((i) => home.time[i] - spec.t));
+      if (k === null) return null;
+      idx = idx.slice(k);
+      t0 = home.time[idx[0]];
+    }
     const side = (tr) => { const o = {}; for (const n of tr.names) if (n !== "Ball") { const p = pack(tr.tracks[n], idx); if (p) o[n.replace(/Player/g, "").trim()] = p; } return o; };
     return {
-      ...spec, flip: !dirs[spec.team + "|" + spec.period], label: LABELS[spec.kind], clock: round(spec.t, 0), dur: round(t1 - t0, 2), n: idx.length,
+      ...spec, flip: !dirs[spec.team + "|" + spec.period], label: LABELS[spec.kind], clock: round(spec.t, 0), at: round(spec.t - t0, 2), dur: round(t1 - t0, 2), n: idx.length,
       home: side(home), away: side(away), ball: pack(ball, idx) || [[], []],
       events: events.filter((e) => e.t0 >= t0 && e.t0 <= t1 && EVENT_TYPES.has(e.type))
         .map((e) => [round(e.t0 - t0, 2), e.team, e.type, e.sub || "", shirt(e.from), shirt(e.to)]),
@@ -329,7 +349,7 @@
   }
 
   function features(play) {
-    const anchor = PRE_S, mine = play.events.filter((e) => e[0] < anchor - 0.05 && e[1] === play.team);
+    const anchor = play.at ?? PRE_S, mine = play.events.filter((e) => e[0] < anchor - 0.05 && e[1] === play.team);
     return {
       passes: mine.filter((e) => e[2] === "PASS").length,
       crosses: mine.filter((e) => e[2] === "PASS" && String(e[3]).includes("CROSS")).length,
