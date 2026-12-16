@@ -1,5 +1,6 @@
 "use strict";
-const PW=105,PH=68,GX=70,GY=45,GOAL_AT=16,OB_TAU=20;
+const PW=105,PH=68,GX=70,GY=45,OB_TAU=20;
+let GOAL_AT=16;   // seconds into the play where the event happens; set per play from raw.at
 const css=getComputedStyle(document.documentElement);
 const tok=n=>css.getPropertyValue(n).trim();
 const COL={a:tok('--a'),aFill:tok('--a-fill'),b:tok('--b'),onB:tok('--on-b'),turf:tok('--turf'),turf2:tok('--turf2'),line:tok('--line'),mute:tok('--mute'),ink:tok('--ink'),bg:tok('--bg')};
@@ -158,7 +159,7 @@ function buildSpark(){
     g.strokeStyle=COL.line;g.lineWidth=d;g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();}
   g.textAlign='center';g.textBaseline='top';
   const dur=P.raw.dur,xs=s=>L+pw*s/dur;
-  g.fillText('−16 s',xs(0)+14*d,H-B+6*d);g.fillText(P.raw.label.toLowerCase(),xs(GOAL_AT),H-B+6*d);
+  g.fillText(`−${Math.round(GOAL_AT)} s`,xs(0)+14*d,H-B+6*d);g.fillText(P.raw.label.toLowerCase(),xs(GOAL_AT),H-B+6*d);
   g.setLineDash([3*d,3*d]);g.strokeStyle=COL.mute;g.beginPath();g.moveTo(xs(GOAL_AT),T);g.lineTo(xs(GOAL_AT),T+ph);g.stroke();g.setLineDash([]);
   for(const s of spec.series){
     g.strokeStyle=s.c;g.lineWidth=2*d;g.lineJoin='round';g.beginPath();
@@ -347,10 +348,10 @@ async function load(i,t0){
   try{nb=cache[meta.id]||(cache[meta.id]=await build(await fetchPlay(meta.id)));}
   catch(e){if(seq===loadSeq)showError('This play could not be loaded.');return;}
   if(seq!==loadSeq)return;
-  $('status').hidden=true;P=nb;
+  $('status').hidden=true;GOAL_AT=nb.raw.at??16;P=nb;
   t=reduce?GOAL_AT:0;lastKi=-1;setPlaying(!reduce);
   const tm=meta.team==='Home'?'A':'B',nth=PLAYS.filter(x=>x.kind===meta.kind).indexOf(meta)+1;
-  const msg=`${KIND_ONE[meta.kind]} ${nth}: Team ${tm}, number ${meta.player}, minute ${Math.floor(meta.clock/60)}, after ${P.passes} passes by the team in the 16 seconds before.`;
+  const msg=`${KIND_ONE[meta.kind]} ${nth}: Team ${tm}, number ${meta.player}, minute ${Math.floor(meta.clock/60)}, after ${P.passes} passes by the team in the ${Math.round(GOAL_AT)} seconds before.`;
   cv.setAttribute('aria-label','Animated top-down pitch. '+msg);$('sr').textContent=msg;
   if(t0!=null&&isFinite(t0)){t=Math.max(0,Math.min(P.raw.dur-.001,t0));setPlaying(false);}
   buildSpark();draw(true);syncHash();
