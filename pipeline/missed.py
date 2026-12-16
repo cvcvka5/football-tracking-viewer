@@ -101,7 +101,7 @@ def analyse(game_dir: Path, xt: dict, plays: list[dict]) -> dict:
 
     def link(t):
         for p in plays:
-            if p["clock"] - 16 <= t <= p["clock"] + 3:
+            if p["clock"] - p.get("at", 16) <= t <= p["clock"] + 3:
                 return p["id"]
         return None
 

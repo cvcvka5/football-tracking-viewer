@@ -38,3 +38,15 @@ def test_xt_grid_rises_towards_goal():
     cols = g.mean(0)
     assert cols[-1] > 3 * cols[0] and cols[-2] > cols[len(cols) // 2]
     assert xt["n"]["shots"] > 100 and 0 < min(xt["xt"]) and max(xt["xt"]) < 0.5
+
+
+def test_a_pass_before_a_trimmed_play_starts_is_not_linked_to_it():
+    import sys
+    sys.path.insert(0, str(DATA.parents[1] / "pipeline"))
+    import missed
+    game = DATA.parents[1] / "examples" / "synthetic-game"
+    xt = json.loads((DATA / "xt.json").read_text())
+    plays = [{"id": "b01", "clock": 15, "at": 5.0}, {"id": "g01", "clock": 16, "at": 5.0}]   # windows 10-18 s and 11-19 s
+    link = {r["t"]: r["play"] for r in missed.analyse(game, xt, plays)["top"]}
+    assert link[11.2] == "b01"
+    assert link[9.2] is None
