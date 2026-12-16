@@ -9,6 +9,10 @@
  *   tracking, away:  <name>_RawTrackingData_Away_Team.csv
  *   events:          <name>_RawEventsData.csv
  * Coordinates are 0..1 across the pitch, 25 frames per second.
+ *
+ * A second input shape is accepted for tracking: one long CSV with a row per player per frame
+ * (frame or time_s, team = home/away/ball, player_id, x, y), see parseLong. Units (0..1, metres, yards, centimetres)
+ * are detected from the range. The events file stays in Metrica's layout, but its coordinates may be in the same units.
  */
 (function (root) {
   "use strict";
@@ -84,9 +88,140 @@
     return { time, names: cols.map((c) => c[0]), tracks };
   }
 
+
+  /* ---------- units ---------- */
+  /* Work out what unit a set of pitch coordinates is in, from their range alone. A 105 x 68 m pitch is assumed
+     (a 120 x 80 yard pitch is accepted too). -> { name, fx(x), fy(y) } mapping to 0..1, or null if nothing fits.
+     Ambiguous cases fail rather than guess: the message says what range was seen. */
+  function detectUnits(xs, ys) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const v of xs) if (v === v) { if (v < x0) x0 = v; if (v > x1) x1 = v; }
+    for (const v of ys) if (v === v) { if (v < y0) y0 = v; if (v > y1) y1 = v; }
+    if (x1 === -Infinity || y1 === -Infinity) return null;
+    const mk = (name, w, h, centred) => ({ name, fx: (v) => (centred ? v / w + 0.5 : v / w), fy: (v) => (centred ? v / h + 0.5 : v / h) });
+    const centred = x0 < -1 || y0 < -1;
+    if (!centred && x1 <= 1.5 && y1 <= 1.5) return { name: "0 to 1 across the pitch", fx: (v) => v, fy: (v) => v };
+    if (centred && x1 <= 1.5 && x0 >= -1.5 && y1 <= 1.5 && y0 >= -1.5 && x0 >= -0.6) return { name: "0 to 1 across the pitch", fx: (v) => v, fy: (v) => v };
+    if (centred && Math.max(Math.abs(x0), Math.abs(x1)) <= 0.6 * 105 && Math.max(Math.abs(y0), Math.abs(y1)) <= 0.6 * 68 && x1 >= 20)
+      return mk("metres, centred on the pitch (about -52.5 to 52.5)", 105, 68, true);
+    if (centred && Math.max(Math.abs(x0), Math.abs(x1)) <= 0.6 * 10500 && Math.max(Math.abs(y0), Math.abs(y1)) <= 0.6 * 6800 && x1 > 2000)
+      return mk("centimetres, centred on the pitch", 10500, 6800, true);
+    if (!centred && x1 <= 106 && y1 <= 69 && x1 >= 20) return mk("metres from a corner (105 x 68)", 105, 68, false);
+    if (!centred && x1 <= 121 && y1 <= 81 && x1 > 106) return mk("yards from a corner (120 x 80)", 120, 80, false);
+    if (!centred && x1 <= 10600 && y1 <= 6900 && x1 >= 2000) return mk("centimetres from a corner (10500 x 6800)", 10500, 6800, false);
+    return { error: `Coordinates run from ${x0.toFixed(1)} to ${x1.toFixed(1)} (x) and ${y0.toFixed(1)} to ${y1.toFixed(1)} (y). I can read 0 to 1, metres (centred or from a corner), yards and centimetres on a standard pitch, and this fits none of them.` };
+  }
+
+  /* ---------- long-format tracking: one row per player per frame ---------- */
+  const ALIAS = {
+    frame: ["frame", "frame_id", "frameid", "frame_number"],
+    time: ["time_s", "time", "t", "timestamp", "seconds", "time [s]"],
+    team: ["team", "side", "team_id", "teamid"],
+    player: ["player_id", "player", "playerid", "id", "shirt", "jersey", "number", "track_id"],
+    x: ["x", "pos_x", "x_m", "x_pos"], y: ["y", "pos_y", "y_m", "y_pos"],
+    period: ["period", "half"],
+  };
+  function longColumns(headLine) {
+    const h = splitLine(headLine).map((c) => c.trim().toLowerCase());
+    const ix = {};
+    for (const [k, names] of Object.entries(ALIAS)) ix[k] = h.findIndex((c) => names.includes(c));
+    return ix;
+  }
+  /* true when the first line looks like a long-format tracking header (so it is not a Metrica file or an events file) */
+  function isLong(head) {
+    const first = head.split("\n", 1)[0];
+    if (/^\s*Team\s*,\s*Type\s*,/.test(first)) return false;
+    const ix = longColumns(first);
+    return ix.x >= 0 && ix.y >= 0 && ix.team >= 0 && (ix.frame >= 0 || ix.time >= 0);
+  }
+  const teamOf = (v) => {
+    const t = String(v).trim().toLowerCase().replace(/[_-]/g, " ");
+    if (["home", "h", "team a", "home team", "hometeam"].includes(t)) return "home";
+    if (["away", "visitor", "guest", "team b", "away team", "awayteam"].includes(t)) return "away";
+    if (t === "ball") return "ball";
+    return null;
+  };
+
+  /* -> { home, away, units, hz, rows } where home and away have the same shape as parseTracking's result.
+     The ball is copied into both. Tracking at other rates than 25 Hz is resampled to 25 Hz. */
+  function parseLong(text, label) {
+    label = label || "tracking file";
+    const L = lines(text);
+    if (L.length < 20) fail(`${label}: too short to be a tracking file.`);
+    const ix = longColumns(L[0]);
+    if (ix.x < 0 || ix.y < 0 || ix.team < 0 || (ix.frame < 0 && ix.time < 0)) fail(`${label}: need columns frame (or time_s), team, player_id, x, y.`);
+    const rows = [], xs = [], ys = [];
+    let bad = 0;
+    for (let r = 1; r < L.length; r++) {
+      if (!L[r].trim()) continue;
+      const f = splitLine(L[r]);
+      let team = teamOf(f[ix.team]);
+      const pid = ix.player >= 0 ? shirt(f[ix.player]) : "";
+      if (!team && pid.toLowerCase() === "ball") team = "ball";
+      if (!team) { bad++; continue; }
+      if (team !== "ball" && pid === "") { bad++; continue; }
+      const x = num(f[ix.x]), y = num(f[ix.y]);
+      const fr = ix.frame >= 0 ? num(f[ix.frame]) : NaN, t = ix.time >= 0 ? num(f[ix.time]) : NaN;
+      if (Number.isNaN(fr) && Number.isNaN(t)) { bad++; continue; }
+      rows.push({ fr, t, team, pid, x, y }); xs.push(x); ys.push(y);
+    }
+    if (!rows.length) fail(`${label}: no usable rows. Team must be home, away or ball.`);
+    if (bad > rows.length * 0.2) fail(`${label}: ${bad} of ${bad + rows.length} rows have no team, player or time. Check the columns.`);
+    const units = detectUnits(xs, ys);
+    if (!units || units.error) fail(`${label}: ${units ? units.error : "no coordinates found."}`);
+    // time axis: seconds if given, otherwise frames at 25 Hz
+    const useT = rows.every((r) => !Number.isNaN(r.t));
+    const secs = (r) => (useT ? r.t : r.fr / HZ);
+    const uniq = [...new Set(rows.map(secs))].sort((a, b) => a - b);
+    if (uniq.length < 50) fail(`${label}: only ${uniq.length} distinct times. A game needs thousands of frames.`);
+    const dts = []; for (let i = 1; i < uniq.length; i += Math.max(1, Math.floor(uniq.length / 500))) dts.push(uniq[i] - uniq[i - 1]);
+    dts.sort((a, b) => a - b);
+    const dt = dts[dts.length >> 1] || 0.04, hz = 1 / dt;
+    if (hz < 5 || hz > 60) fail(`${label}: the frame rate looks like ${hz.toFixed(1)} Hz. I can read 5 to 60 Hz.`);
+    const resample = Math.abs(hz - HZ) > 0.5;
+    const t0 = uniq[0], tN = uniq[uniq.length - 1];
+    let N, time;
+    if (resample) { N = Math.floor((tN - t0) * HZ) + 1; time = new Float64Array(N); for (let i = 0; i < N; i++) time[i] = t0 + i / HZ; }
+    else { N = uniq.length; time = Float64Array.from(uniq); }
+    const rowOf = new Map(); if (!resample) uniq.forEach((v, i) => rowOf.set(v, i));
+    const series = { home: {}, away: {}, ball: {} };
+    for (const r of rows) {
+      const key = r.team === "ball" ? "Ball" : r.pid, side = series[r.team];
+      const a = side[key] || (side[key] = { t: [], x: [], y: [] });
+      a.t.push(secs(r)); a.x.push(units.fx(r.x)); a.y.push(units.fy(r.y));
+    }
+    const grid = (a) => {
+      const out = new Float32Array(2 * N).fill(NaN);
+      const ord = a.t.map((_, i) => i).sort((i, j) => a.t[i] - a.t[j]);
+      if (!resample) { for (const i of ord) { const k = rowOf.get(a.t[i]); out[2 * k] = a.x[i]; out[2 * k + 1] = a.y[i]; } return out; }
+      let j = 0;
+      for (let k = 0; k < N; k++) {                     // linear interpolation, but never across a gap over 1 s
+        const tk = time[k];
+        while (j + 1 < ord.length && a.t[ord[j + 1]] < tk) j++;
+        const i0 = ord[j], i1 = ord[Math.min(j + 1, ord.length - 1)];
+        if (tk < a.t[ord[0]] - 1e-9 || tk > a.t[ord[ord.length - 1]] + 1e-9) continue;
+        const d = a.t[i1] - a.t[i0];
+        if (d > 1) continue;
+        const w = d > 0 ? Math.min(1, Math.max(0, (tk - a.t[i0]) / d)) : 0;
+        out[2 * k] = a.x[i0] + (a.x[i1] - a.x[i0]) * w; out[2 * k + 1] = a.y[i0] + (a.y[i1] - a.y[i0]) * w;
+      }
+      return out;
+    };
+    const ball = series.ball.Ball ? grid(series.ball.Ball) : fail(`${label}: no ball rows (team "ball" or player_id "ball").`);
+    const make = (side) => {
+      const names = Object.keys(side).sort((a, b) => (Number(a) - Number(b)) || a.localeCompare(b));
+      if (!names.length) fail(`${label}: no ${side === series.home ? "home" : "away"} players.`);
+      if (names.length > 30) fail(`${label}: ${names.length} different player ids on one side. Player ids should be shirt numbers that repeat from frame to frame.`);
+      const tracks = {}; for (const n of names) tracks[n] = grid(side[n]);
+      tracks.Ball = ball;
+      return { time, names: names.concat("Ball"), tracks };
+    };
+    return { home: make(series.home), away: make(series.away), units: units.name, hz: round(hz, 1), resampled: resample, rows: rows.length };
+  }
+
   /* ---------- events ---------- */
   const NEED = ["Team", "Type", "Subtype", "Period", "Start Time [s]", "End Time [s]", "From", "To", "Start X", "Start Y", "End X", "End Y"];
-  function parseEvents(text, label) {
+  function parseEvents(text, label) {  // coordinates may be 0..1, metres, yards or centimetres: they are converted like long-format tracking
     label = label || "events file";
     const L = lines(text);
     if (L.length < 2) fail(`${label}: no events.`);
@@ -106,6 +241,11 @@
       });
     }
     if (!out.some((e) => e.type === "SHOT" || e.type === "PASS")) fail(`${label}: no PASS or SHOT events found.`);
+    const ex = [], ey = [];
+    for (const e of out) { ex.push(e.sx, e.ex); ey.push(e.sy, e.ey); }
+    const u = detectUnits(ex, ey);
+    if (u && u.error) fail(`${label}: ${u.error}`);
+    if (u && u.name !== "0 to 1 across the pitch") for (const e of out) { e.sx = u.fx(e.sx); e.ex = u.fx(e.ex); e.sy = u.fy(e.sy); e.ey = u.fy(e.ey); }
     return out;
   }
 
@@ -266,7 +406,7 @@
     return null;
   }
 
-  const api = { PRE_S, POST_S, IngestError, parseTracking, parseEvents, attackDirections, selectPlays, buildPlays, indexOf, matchStats, playerStats, sniff, features };
+  const api = { detectUnits, isLong, parseLong, PRE_S, POST_S, IngestError, parseTracking, parseEvents, attackDirections, selectPlays, buildPlays, indexOf, matchStats, playerStats, sniff, features };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Ingest = api;
 })(typeof window !== "undefined" ? window : globalThis);

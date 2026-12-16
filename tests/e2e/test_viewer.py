@@ -277,3 +277,13 @@ def test_a_plain_language_question_gets_a_numbered_answer(page, site):
     page.press("#qs", "Enter")
     page.wait_for_function("document.querySelector('#qans h3') && document.querySelector('#qans h3').textContent.includes('better option')", timeout=10000)
     assert page.locator("#qans li").count() == 5
+
+
+def test_a_long_format_file_plus_events_loads_like_the_example(page, site):
+    ready(page, site + "/index.html")
+    root = EXAMPLE.parent
+    page.evaluate("document.querySelector('details:has(#ownfiles)').open = true")
+    page.set_input_files("#ownfiles", [str(root / "long-format" / "synthetic_long_tracking.csv"), str(EXAMPLE / "Synthetic_Game_RawEventsData.csv")])
+    page.wait_for_function("document.getElementById('ownmsg').textContent.includes('Loaded')", timeout=30000)
+    msg = page.inner_text("#ownmsg")
+    assert "metres from a corner" in msg and "resampled to 25 Hz" in msg, msg

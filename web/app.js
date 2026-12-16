@@ -608,7 +608,7 @@ window.jumpToPlay=id=>{const i=PLAYS.findIndex(p=>p.id===id);if(i>=0)load(i);};
         setupMatchPicker();$('match').value='user';
         await loadMatch('user');startMatch();
         const by=k=>m.plays.filter(p=>p.kind===k).length;
-        say(`Loaded ${m.minutes} minutes: ${m.plays.length} plays (${by('goal')} goals, ${by('shot')} shots, ${by('box')} box entries, ${by('turnover')} balls won)`+(m.skipped?`, ${m.skipped} skipped for missing ball data`:'')+'. Shown under "Your data".');
+        say(`Loaded ${m.minutes} minutes: ${m.plays.length} plays (${by('goal')} goals, ${by('shot')} shots, ${by('box')} box entries, ${by('turnover')} balls won)`+(m.skipped?`, ${m.skipped} skipped for missing ball data`:'')+'. Shown under "Your data".'+(m.note?' '+m.note:''));
       }
     };
     worker.onerror=()=>{say('The file reader failed. Try again with the three CSV files of one game.',true);worker=null;};

@@ -25,7 +25,7 @@
   <label class="matchpick">Match <select id="match" hidden aria-label="Match"></select></label>
   <details id="own" class="own">
     <summary>Load your own game</summary>
-    <p>Pick the three CSV files of one game in Metrica's open-data layout: the home tracking file, the away tracking file and the events file. Nothing is uploaded: the files are read in your browser and nothing is stored.</p>
+    <p>Pick either the three CSV files of one game in Metrica's open-data layout (home tracking, away tracking, events), or one long tracking CSV plus the events file. The long file has one row per player per frame with the columns <code>frame</code> (or <code>time_s</code>), <code>team</code> (home, away or ball), <code>player_id</code>, <code>x</code>, <code>y</code>. Coordinates can be 0 to 1, metres (centred or from a corner), yards or centimetres on a standard pitch, and the unit is detected. Nothing is uploaded: the files are read in your browser and nothing is stored.</p>
     <label class="drop" id="drop">Choose the three files, or drop them here<input id="ownfiles" type="file" accept=".csv,text/csv" multiple></label>
     <p id="ownmsg" class="note" role="status"></p>
   </details>
