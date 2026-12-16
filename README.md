@@ -2,15 +2,25 @@
 
 [![Deploy](https://github.com/cvcvka5/football-tracking-viewer/actions/workflows/pages.yml/badge.svg)](https://github.com/cvcvka5/football-tracking-viewer/actions/workflows/pages.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) ![No build step](https://img.shields.io/badge/frontend-no%20build%20step-informational)
 
-Watch the 16 seconds before a goal, a shot, a pass into the box or a won ball on a top-down pitch. All 22 players and the ball come from open tracking data. A pitch-control tint shows which team would probably win the race to each patch of grass, green rings mark teammates who were free for a pass, and at every pass the viewer compares it with the best open forward option. You can search the plays, compare two matches, and load your own game without uploading anything.
+Open a goal, a shot or a won ball and watch the 16 seconds that led to it on a top-down pitch or in 3D. All 22 players and the ball come from open tracking data. A pitch-control tint shows who would win the race to each patch of grass, rings mark teammates who were free for a pass, and every pass is compared with the best open forward option. Nine real matches are built in, you can search them in plain terms, and you can load a game of your own without uploading anything.
 
 ![Build-up to a goal, with pitch control, pass options and runs](docs/demo.gif)
 
 Live demo: https://cvcvka5.github.io/football-tracking-viewer/
 
+## Why look at it
+
+- It runs in the browser from static files. No server, no account, no build step.
+- Seven Bundesliga matches from the DFL's open dataset and two Metrica sample games, switchable from one selector. The plays built from the seven DFL matches reproduce all seven official scorelines exactly (1:2, 3:0, 0:1, 4:0, 3:1, 1:0, 1:2).
+- Your own data stays on your machine. A long-format CSV (one row per player per frame, in metres, yards, centimetres or 0 to 1) or Metrica's three-file layout is read in a Web Worker and never sent anywhere.
+- It tests its own model and publishes the result. On 1,517 real passes no variant beats a base-rate guess with confidence. The viewer says so, and the Model Lab lets you check it yourself.
+- One command builds everything from a clean checkout, and CI runs Python tests, Node tests, browser tests and Lighthouse on every push.
+
 ## Try it
 
-- Open the live demo and pick a play. Space pauses, the arrow keys jump a second, and clicking a player shows his whole-match distance, top speed and sprints.
+- Open the live demo and pick a play. Space pauses, the arrow keys jump a second, and clicking a player shows his distance, top speed, sprints and load.
+- Type into the search box: `counter attack shots`, `team b goals second half`, `passes <= 3 goals`.
+- Open "Ask about this match" and try a question such as who ran the most or who made the most sprints.
 - Or run it yourself, which needs Python 3.10+ and git:
 
   ```bash
@@ -19,26 +29,25 @@ Live demo: https://cvcvka5.github.io/football-tracking-viewer/
   ```
 
   The first run clones the Metrica sample data (about 100 MB) into `.cache/`.
-- Or load a game of your own. The repo has a small made-up one to start with, see [Your own game](#your-own-game).
 
 ## What it shows
 
 | Feature | What it does |
 |---|---|
-| 3D view | The same play from a camera you can turn and zoom, with Tactical, Broadcast and Follow ball presets. Player positions are the tracking data. |
+| 3D view | The same play from a camera you can turn and zoom, with Tactical, Broadcast and Follow ball presets. Positions are the tracking data. |
 | Pitch control | A tint for which team would probably reach each spot first, with an optional ball-aware version. |
-| Free players | Green rings on teammates who were open for a pass. |
-| Pass options | At each pass, the pass played (white line) against the best open forward option (dashed amber), with an expected-threat (xT) value for each and the number of defenders bypassed. |
-| Forward runs | Cyan arrows for attackers without the ball who ran hard towards goal. Solid ones started at or behind the offside line. |
-| Team shape | Convex hull, width, depth, stretch index, length/width ratio and defensive line height, plus each team's nearest-player space and the cell of the player on the ball. The offside line can be drawn. |
-| Charts | Penalty-box control, compactness, defensive line height, pressure, contestedness (entropy of the control model) and threat share, with event ticks. Click to jump or snap to an event. |
-| Player stats | Click a player for distance, top speed, sprints, metabolic load (kJ/kg, distance above 20 W/kg) and an acceleration-speed profile with a fitted line. The load and profile come from the pipeline, so matches loaded in the browser show the basic numbers only. |
-| Search | A rule-based query box: `counter attack shots`, `team b goals second half`, `passes <= 3 goals`. |
-| Scoring space | A simplified off-ball scoring opportunity layer and chart: attackers' control times xT times closeness to the ball. |
-| Model lab | Re-scores pitch control on 1,517 real passes in the browser (log-loss, Brier, ROC-AUC, reliability) with a reaction-time slider. It shows the model does not beat the base rate. |
-| Match overview | Pitch control across the whole match, a passing network per team, a counter-pressing table, a table of completed passes where a much better option was open, and network measures (betweenness, eigenvector centrality, clustering, algebraic connectivity). |
-| Nine matches | Metrica sample games 1 and 2 and seven Bundesliga matches from the DFL's open dataset, picked from a selector. |
-| Your data | Drop three CSV files in the page and they become a third match. |
+| Free players | Rings on teammates who were open for a pass. |
+| Pass options | At each pass, the pass played against the best open forward option, each with an expected-threat (xT) value and the number of defenders bypassed. |
+| Forward runs | Arrows for attackers without the ball who ran hard towards goal. Solid ones started at or behind the offside line. |
+| Team shape | Convex hull, width, depth, stretch index, length/width ratio, defensive line height, each team's nearest-player space and the cell of the player on the ball. |
+| Charts | Box control, compactness, line height, pressure, contestedness and threat share, with event ticks. Click to jump. |
+| Player stats | Distance, top speed, sprints, metabolic load (kJ/kg, distance above 20 W/kg) and an acceleration-speed profile with a fitted line. |
+| Search and questions | A rule-based query box for plays, and canned plain-language questions about the whole match. Neither uses a language model. |
+| Scoring space | A simplified off-ball scoring layer: attackers' control times xT times closeness to the ball. |
+| Model Lab | Re-scores pitch control on 1,517 real passes in the browser (log-loss, Brier, ROC-AUC, reliability) with a reaction-time slider. |
+| Match overview | Pitch control across the match, passing networks with centrality measures, a counter-pressing table, completed passes where a much better option was open, and per-half stats. |
+| Nine matches | Metrica sample games 1 and 2 and seven DFL Bundesliga matches. |
+| Your data | Long-format CSV or Metrica's layout, read in the browser. |
 | Sharing | Copy link keeps the play and second in the URL. Save clip records the pitch. Each goal has a share page with its own social image and an MP4. |
 
 ## Gallery
@@ -88,19 +97,32 @@ The same moment with instant pitch control (left) and the experimental ball-awar
 
 ## Your own game
 
-The page reads games in Metrica's open-data CSV layout, which three files describe:
+The page reads two layouts. Neither is uploaded.
+
+Long format is the easy one if your data comes from another tool. It is one CSV with a row per player per frame and these columns (common aliases are accepted):
+
+| Column | Meaning |
+|---|---|
+| `frame` or `time_s` | Frame number or time in seconds. |
+| `team` | `home`, `away` or `ball`. |
+| `player_id` | Any label, unique within a team. Blank for the ball. |
+| `x`, `y` | Position. |
+
+The loader works out the units from the numbers: 0 to 1 across the pitch, metres centred on the pitch or from a corner, yards (120 by 80), or centimetres. Anything else is refused with a message instead of guessed at. Data between 5 and 60 Hz is resampled to 25 Hz by linear interpolation, and it never interpolates across a gap longer than a second. You also pick a Metrica-style events file, whose coordinates are converted the same way. `examples/long-format/synthetic_long_tracking.csv` is a ready example (metres, 12.5 Hz), and `python examples/make_long_format.py` rewrites it.
+
+Metrica's layout works as well, with three files:
 
 | File | Content |
 |---|---|
-| `<name>_RawTrackingData_Home_Team.csv` | Three header rows, then one row per frame: period, frame, time in seconds, and x and y for each player and the ball, in 0 to 1 across the pitch, 25 frames per second. |
+| `<name>_RawTrackingData_Home_Team.csv` | Three header rows, then one row per frame: period, frame, time in seconds, and x and y for each player and the ball, 0 to 1, 25 frames per second. |
 | `<name>_RawTrackingData_Away_Team.csv` | The same for the away side. |
-| `<name>_RawEventsData.csv` | One row per event with `Team, Type, Subtype, Period, Start Frame, Start Time [s], End Frame, End Time [s], From, To, Start X, Start Y, End X, End Y`. |
+| `<name>_RawEventsData.csv` | `Team, Type, Subtype, Period, Start Frame, Start Time [s], End Frame, End Time [s], From, To, Start X, Start Y, End X, End Y`. |
 
-There is a small example in `examples/synthetic-game/`. It is not real data. It is two invented minutes of 11 against 11 with a few scripted possessions: two goals, two shots, four box entries, a cross, a corner and a ball won high up the pitch. `python examples/make_synthetic_game.py` rewrites it, and a test checks that the files in the repo match the generator.
+`examples/synthetic-game/` has a small made-up game in that layout: two invented minutes of 11 against 11 with scripted possessions, two goals, two shots, four box entries, a cross, a corner and a high ball won. A test checks that the files match their generator.
 
 ![Loading the example game in the browser](docs/img/loader.gif)
 
-In the browser, open "Load your own game" under the match selector and choose or drop the three files. The page works out which file is which from their contents, so the names don't matter. A full match takes a couple of seconds, the reading runs in a Web Worker so the page stays responsive, and nothing leaves your browser or is stored. The game appears as "Your data" with the same plays, pitch control, pass options, runs, search and player stats. The match overview and share links are not available for it, since those come from the Python pipeline and a link cannot carry your files. A file in the wrong layout gets a message saying which one and why. Other formats (Metrica's EPTS and JSON files, StatsBomb, SkillCorner) are not read.
+Open "Load your own game" under the match selector and choose or drop the files. The page works out which file is which from their contents. A full match takes a couple of seconds and the game appears as "Your data" with plays, pitch control, pass options, runs, search and basic player stats. The match overview, share links and the pipeline-only numbers (metabolic load, acceleration-speed profile) need the command-line build, because a link cannot carry your files. A file in the wrong layout gets a message saying which one and why. StatsBomb, SkillCorner and Metrica's EPTS and JSON files are not read.
 
 On the command line, the same game goes through the pipeline. `pip install -e .` adds a `football-tracking` command:
 
@@ -108,11 +130,14 @@ On the command line, the same game goes through the pipeline. `pip install -e .`
 football-tracking build --game-dir examples/synthetic-game   # plays.json and one file per play
 football-tracking stats --game-dir examples/synthetic-game   # whole-match physical stats
 football-tracking fit   --game-dir path/to/your/game         # how well pitch control predicts passes
+football-tracking all                                        # build every match and the overview data
+football-tracking dfl                                        # download and convert the DFL matches (needs kloppy)
+football-tracking xt                                         # refit the expected-threat grid
 football-tracking render --kinds goal --clips                # share pages, social images, MP4s (needs the render extra)
 football-tracking serve                                      # open the viewer on localhost:8000
 ```
 
-Without `--game-dir` the commands use the cloned sample data, and `python pipeline/build_all.py` builds both sample matches with the overview data. Run them from a checkout, since the viewer lives in `web/`.
+Without `--game-dir` the commands use the cloned sample data. Run them from a checkout, since the viewer lives in `web/`.
 
 ## How it works
 
@@ -141,7 +166,7 @@ web/                 the site, plain HTML, CSS and JavaScript with no build step
   lib/               pitch control, pass options, runs, team shape, search, ingest (each usable from Node)
   ingest-worker.js   reads your CSV files off the main thread
 pipeline/            Python: build plays, stats, networks, pressing, timeline, model fit, share pages and clips
-examples/            a made-up game in Metrica's layout, and the script that writes it
+examples/            made-up games (Metrica layout and long format) and the scripts that write them
 tests/               pytest, Node tests, and browser tests with Playwright
 docs/                model-fit.md and the README images
 ```
@@ -168,7 +193,7 @@ CI builds the data, runs the tests and a Lighthouse check, and deploys to GitHub
 
 The 3D view is drawn on a plain canvas with a perspective projection, not WebGL. Players are drawn larger than life so they stay readable, and the ball always sits on the ground because the tracking data has no ball height.
 
-The model ignores player quality, fatigue and acceleration, and "free" is a geometric rule, not a prediction that the pass would have worked. A run is a speed-and-distance rule, so it also flags runs that were never an option. This is two anonymised matches, so none of it says anything general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem and this project does not touch it. Sample Game 3 of the Metrica data uses a different format and is not read.
+The model ignores player quality, fatigue and acceleration, and "free" is a geometric rule, not a prediction that the pass would have worked. A run is a speed-and-distance rule, so it also flags runs that were never an option. The model check covers two matches and the physical and network numbers come from nine, so none of it says anything general about football. It also starts from clean tracking data. Getting positions out of broadcast video is a much harder problem and this project does not touch it. Sample Game 3 of the Metrica data uses a different format and is not read. The xT grid is fitted on nine matches, so treat it as a rough prior.
 
 ## Data and licence
 
