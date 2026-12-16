@@ -49,12 +49,15 @@
     <div class="row" role="group" aria-label="Team"><button data-net="Home" aria-pressed="true">Team A</button><button data-net="Away" aria-pressed="false">Team B</button></div>
     <canvas id="net" role="img" aria-label="Passing network of the chosen team"></canvas>
     <p id="netText" class="note"></p>
+    <table id="netStats" class="press"></table>
+    <p id="netStatsText" class="note"></p>
     <table id="press" class="press"></table>
     <table id="missed" class="press"></table>
     <p id="missedText" class="note"></p>
   </details>
 
   <p id="pinfo" class="pinfo" hidden></p>
+  <canvas id="avc" class="avc" role="img" aria-label="Acceleration against speed profile of the chosen player" hidden></canvas>
   <div class="hud">
     <span id="tick"></span>
     <span class="legend" aria-label="Legend">
@@ -64,6 +67,7 @@
     </span>
   </div>
   <div class="bar" id="ctrlbar" aria-hidden="true"><i style="width:50%"></i><i style="width:50%"></i></div>
+  <p id="shapeinfo" class="note" hidden></p>
   <div class="hud"><span>Pitch control: <b id="pc">–</b></span><span>Penalty box: <b id="at">–</b></span><span>Free for a pass: <b id="free">–</b></span><span id="clock">–</span></div>
 
   <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Playback position">
@@ -97,9 +101,11 @@
     <p>Data: Metrica Sports open sample data, Sample Games 1 and 2, and seven Bundesliga matches from the 2022/23 season published by the Deutsche Fußball Liga under CC BY 4.0 (Bassek, Rein, Weber and Memmert, 2025, Scientific Data 12, 195). Tracking is 25 Hz, shown at 12.5 Hz. Every play is flipped so the team in focus (the scorer, shooter, pass-maker or ball-winner) attacks the same goal: the right side on wide screens, the top on phones.</p>
     <p>Pitch control is a simplified time-to-intercept model. Each player keeps moving for 0.7 s, then runs straight to a point at 5 m/s, and a team's arrival time is its fastest player's. The chance a team controls the point comes from the gap between the two arrival times. Strong colour means a clear advantage, no colour means it's contested. By default it ignores the ball; the Ball-aware button lets the ball's travel time matter. Neither version is clearly better at predicting real passes in these two matches (1,517 passes, see docs/model-fit.md), so treat it as a rough guide.</p>
     <p>A teammate counts as free when his team controls the ground he stands on with at least 60% probability, no defender is within 2.5 m of the straight pass line from the player on the ball, and the pass is under 35 m.</p>
+    <p>Team shape (outfield players only): stretch is the mean distance from the team's centroid, length/width is depth towards goal over width, and the hull is the area of the convex polygon around them. Nearest-player space gives every grid cell to the closest player (a Voronoi split, on a grid) and is not pitch control: it ignores speed. The white patch is the cell of the player on the ball.</p>
     <p>Runs are forward sprints without the ball (at least 5 m/s for 1 s, 8 m gained, within 45 degrees of straight at goal). A solid arrow is a run from level with or behind the offside line to beyond it. "Open on arrival" is the attackers' pitch control where the run ended.</p>
     <p>Pass options compare each pass with the best open forward option at that moment. The value is the attackers' control of the spot times the gain in expected threat (xT, fitted on the nine matches here, so a rough surface). Defenders bypassed counts the opponents between the ball and the target. It is a rule of thumb, it ignores what happened next, and it is not a judgement of the passer.</p>
     <p>Contestedness is the average uncertainty of the control model across the pitch, in bits: high when most of the pitch could go either way. Threat share is the part of the total expected threat that the attackers' control covers.</p>
+      <p>Metabolic power follows di Prampero and Osgnach: the energy cost of running at the measured speed and acceleration, with acceleration taken from the half-second median speed and capped at 6 m/s2. High-intensity load is the distance run above 20 W/kg. The acceleration-speed profile shows the 95th percentile of acceleration in each speed band (only bands with 25 or more samples) and a line fitted from the peak upwards. With one match per player the fit is rough, and v0 is an extrapolation, not a measured top speed.</p>
   </footer>
 </main>
 <script src="lib/pitchcontrol.js"></script>

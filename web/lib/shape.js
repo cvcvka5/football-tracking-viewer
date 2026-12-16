@@ -43,12 +43,16 @@
       pts.push([pl.x[q], pl.y[q]]);
       dist.push(Math.abs(pl.x[q] - ownGoalX));
     }
-    if (!pts.length) return { hull: [], area: 0, width: 0, depth: 0, lineHeight: 0 };
+    if (!pts.length) return { hull: [], area: 0, width: 0, depth: 0, lineHeight: 0, stretch: 0, lw: 0 };
     dist.sort((a, b) => a - b);
     const back = dist.slice(0, 4), xs = pts.map(a => a[0]), ys = pts.map(a => a[1]);
     const hull = convexHull(pts);
+    const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length;
+    const width = Math.max(...ys) - Math.min(...ys), depth = Math.max(...xs) - Math.min(...xs);
     return {
       hull, area: polygonArea(hull),
+      stretch: pts.reduce((a, q) => a + Math.hypot(q[0] - cx, q[1] - cy), 0) / pts.length,   /* mean distance of the outfield players from their centroid */
+      lw: width > 0 ? depth / width : 0,                                                   /* length (towards goal) over width */
       width: Math.max(...ys) - Math.min(...ys), depth: Math.max(...xs) - Math.min(...xs),
       lineHeight: back.reduce((a, b) => a + b, 0) / back.length,
     };
@@ -68,7 +72,22 @@
     return { x, beyond };
   }
 
-  const api = { convexHull, polygonArea, keeperIndex, teamShape, offside };
+  /* Voronoi cells on a gx x gy grid: every cell goes to the nearest player. Returns the owner index per cell,
+     each player's area in square metres, and each team's share of the pitch. A grid approximation, not exact polygons. */
+  function voronoi(pl, gx, gy, pw, ph) {
+    const owner = new Int16Array(gx * gy), area = new Float64Array(pl.n), cell = pw * ph / (gx * gy), teams = [0, 0];
+    for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+      const x = (i + .5) / gx * pw, y = (j + .5) / gy * ph;
+      let b = -1, bd = Infinity;
+      for (let q = 0; q < pl.n; q++) { const d = (pl.x[q] - x) ** 2 + (pl.y[q] - y) ** 2; if (d < bd) { bd = d; b = q; } }
+      owner[j * gx + i] = b;
+      if (b >= 0) { area[b] += cell; teams[pl.team[b]] += 1; }
+    }
+    const tot = teams[0] + teams[1] || 1;
+    return { owner, area, share: [teams[0] / tot, teams[1] / tot] };
+  }
+
+  const api = { voronoi, convexHull, polygonArea, keeperIndex, teamShape, offside };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Shape = api;
 })(typeof window !== "undefined" ? window : globalThis);

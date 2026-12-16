@@ -37,7 +37,7 @@ if (fs.existsSync(sp)) {
   console.log("stats in", Date.now() - t, "ms");
   for (const side of ["Home", "Away"]) {
     assert.deepStrictEqual(Object.keys(mine[side]), Object.keys(ref[side]), side + " players");
-    for (const n in ref[side]) for (const k in ref[side][n]) close(mine[side][n][k], ref[side][n][k], k === "distance_km" ? 0.02 : k === "top_speed_kmh" ? 0.15 : 1, `${side} #${n} ${k}`);
+    for (const n in ref[side]) for (const k in ref[side][n]) if (k in mine[side][n]) close(mine[side][n][k], ref[side][n][k], k === "distance_km" ? 0.02 : k === "top_speed_kmh" ? 0.15 : 1, `${side} #${n} ${k}`);
   }
   console.log("stats match");
 }

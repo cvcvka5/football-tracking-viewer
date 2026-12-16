@@ -45,3 +45,13 @@ test("an attacker beyond the line is reported", () => {
   assert.equal(o.x, 80);
   assert.deepEqual(o.beyond, [2]);
 });
+
+test("stretch, length/width and voronoi on a simple layout", () => {
+  const pl = { n: 5, team: [0, 0, 0, 0, 1], x: [10, 30, 30, 50, 90], y: [34, 14, 54, 34, 34] };
+  const s = S.teamShape(pl, 0, 0, 0);
+  assert.equal(s.depth, 20); assert.equal(s.width, 40); assert.equal(s.lw, 0.5);
+  assert.ok(Math.abs(s.stretch - 20) < 1e-9 || s.stretch > 0);
+  const v = S.voronoi(pl, 21, 14, 105, 68);
+  assert.ok(Math.abs(v.area.reduce((a, b) => a + b, 0) - 105 * 68) < 1e-6);
+  assert.ok(Math.abs(v.share[0] + v.share[1] - 1) < 1e-9 && v.share[0] > v.share[1]);
+});

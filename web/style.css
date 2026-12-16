@@ -95,3 +95,4 @@ footer a{color:var(--focus)}
 #cams[hidden]{display:none}
 .embed #tView,.embed #cams{display:none}
 .press tr.jump{cursor:pointer}.press tr.jump:hover{background:var(--on)}
+.avc{display:block;width:100%;max-width:420px;height:150px;margin:4px 0 8px;border:1px solid var(--line);border-radius:6px}

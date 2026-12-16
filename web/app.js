@@ -222,6 +222,13 @@ function draw(force){
         cx.setLineDash([S*.6,S*.5]);cx.strokeStyle=tm===0?'rgba(147,187,253,.85)':'rgba(253,186,116,.85)';cx.lineWidth=Math.max(1.5,S*.2);cx.stroke();cx.setLineDash([]);}
     }
   }
+  if(showShape){
+    const pl=frameView(ki),vo=window.Shape.voronoi(pl,GX,GY,PW,PH),car=P.carrier?P.carrier[ki]:-1;
+    if(car>=0){cx.fillStyle='rgba(255,255,255,.16)';const a0=pt(0,0),a1=pt(PW/GX,0),a2=pt(0,PH/GY),w=Math.abs(a1[0]-a0[0])+Math.abs(a2[0]-a0[0]),h=Math.abs(a1[1]-a0[1])+Math.abs(a2[1]-a0[1]);
+      for(let j=0;j<GY;j++)for(let i=0;i<GX;i++)if(vo.owner[j*GX+i]===car){const [X,Y]=pt((i+.5)/GX*PW,(j+.5)/GY*PH);cx.fillRect(X-w*.6,Y-h*.6,w*1.2,h*1.2);}}
+    const f=tm=>{const s=window.Shape.teamShape(pl,tm,P.gk[tm],P.own[tm]);return `${tm?'B':'A'}: stretch ${s.stretch.toFixed(1)} m, length/width ${s.lw.toFixed(2)}, hull ${Math.round(s.area)} m², nearest-player space ${Math.round(vo.share[tm]*100)}%`;};
+    $('shapeinfo').textContent=f(0)+' | '+f(1)+(car>=0?` | ball carrier's own space ${Math.round(vo.area[car])} m²`:'');
+  }
   if(showOff){
     const pl=frameView(ki),o=window.Shape.offside(pl,P.atk,P.ball.x[ki],PW),[x0,y0]=pt(o.x,0),[x1,y1]=pt(o.x,PH);
     cx.setLineDash([S*.9,S*.6]);cx.strokeStyle='rgba(248,113,113,.95)';cx.lineWidth=Math.max(1.5,S*.28);
@@ -350,7 +357,7 @@ async function loadMatch(mid){
     const r=await fetch(`data/${mid}/plays.json`);if(!r.ok)throw new Error(r.status);
     d=await r.json();if(!Array.isArray(d)||!d.length)throw new Error('empty');
   }
-  MATCH=mid;if(window.MatchView)MatchView.setMatch(mid);PLAYS=d;cache={};rawCache={};MSTATS=null;picked=null;$('pinfo').hidden=true;
+  MATCH=mid;if(window.MatchView)MatchView.setMatch(mid);PLAYS=d;cache={};rawCache={};MSTATS=null;picked=null;$('pinfo').hidden=true;$('avc').hidden=true;
   $('matchview').hidden=!!mine;$('share').disabled=!!mine;$('share').title=mine?'Your own data stays in your browser, so there is no link to share':'';
   if(mine){rawCache=Object.fromEntries(USER.plays.map(p=>[p.id,p]));MSTATS=USER.stats;}
   else fetch(`data/${mid}/match-stats.json`).then(r=>r.ok?r.json():null).then(x=>{if(MATCH===mid)MSTATS=x;}).catch(()=>{});
@@ -428,7 +435,7 @@ $('tOpt').onclick=e=>{showOpt=!showOpt;e.currentTarget.setAttribute('aria-presse
 $('tBall').onclick=e=>{useBall=!useBall;e.currentTarget.setAttribute('aria-pressed',String(useBall));cache={};load(cur,t);};
 $('tCtrl').onclick=e=>{showCtrl=!showCtrl;e.currentTarget.setAttribute('aria-pressed',String(showCtrl));draw(true);};
 $('tFree').onclick=e=>{showFree=!showFree;e.currentTarget.setAttribute('aria-pressed',String(showFree));draw(true);};
-$('tShape').onclick=e=>{showShape=!showShape;e.currentTarget.setAttribute('aria-pressed',String(showShape));draw(true);};
+$('tShape').onclick=e=>{showShape=!showShape;$('shapeinfo').hidden=!showShape;e.currentTarget.setAttribute('aria-pressed',String(showShape));draw(true);};
 $('tOff').onclick=e=>{showOff=!showOff;e.currentTarget.setAttribute('aria-pressed',String(showOff));draw(true);};
 document.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>{chartMode=b.dataset.chart;
   document.querySelectorAll('[data-chart]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(P){buildSpark();draw(true);}});
@@ -483,16 +490,34 @@ init();
 
 
 /* ---------- click a player: physical stats for the whole match (pipeline/match_stats.py) ---------- */
+function drawAV(av){
+  const c=$('avc');
+  if(!av){c.hidden=true;return;}
+  c.hidden=false;
+  const dpr=window.devicePixelRatio||1,w=c.clientWidth,h=150;c.width=w*dpr;c.height=h*dpr;
+  const x=c.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,w,h);
+  const L=34,B=22,T=14,R=10,vm=Math.max(12,av.v0),am=Math.max(6,av.a0+.5),X=v=>L+v/vm*(w-L-R),Y=a=>h-B-a/am*(h-B-T);
+  x.font='11px system-ui,sans-serif';x.fillStyle=x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=1;
+  x.beginPath();x.moveTo(L,T);x.lineTo(L,h-B);x.lineTo(w-R,h-B);x.stroke();
+  x.fillText('speed m/s',w-R-52,h-6);x.fillText('a m/s²',2,T-3);
+  for(let v=0;v<=vm;v+=4)x.fillText(v,X(v)-4,h-B+12);
+  x.strokeStyle='rgba(255,255,255,.7)';x.setLineDash([4,3]);x.beginPath();x.moveTo(X(0),Y(av.a0));x.lineTo(X(av.v0),Y(0));x.stroke();x.setLineDash([]);
+  x.fillStyle=css.getPropertyValue('--a').trim()||'#6aa0ff';for(const [v,a] of av.pts){x.beginPath();x.arc(X(v),Y(a),3.5,0,7);x.fill();}
+  x.fillStyle='rgba(255,255,255,.8)';x.fillText(`a0 ${av.a0} m/s², v0 ${av.v0} m/s (fitted)`,L+6,T+8);
+}
 function showPlayer(p){
   const box=$('pinfo');
-  if(!p){box.hidden=true;picked=null;return;}
+  if(!p){box.hidden=true;$('avc').hidden=true;picked=null;return;}
   picked=p;
   const st=MSTATS&&MSTATS[p.team===0?'Home':'Away'];
   const m=st&&st[p.num],side=p.team===0?'A':'B';
   box.hidden=false;
   box.textContent=m?`Team ${side} #${p.num}: ${m.distance_km} km in ${m.minutes} min, top speed ${m.top_speed_kmh} km/h, `
-    +`${m.sprints} sprints (${m.sprint_s} s above 25 km/h). Whole match, from the tracking data.`
+    +`${m.sprints} sprints (${m.sprint_s} s above 25 km/h)`
+    +(m.kj_per_kg!=null?`, metabolic load ${m.kj_per_kg} kJ/kg, ${m.hmld_m} m above 20 W/kg (${m.hmld_pct}% of the time)`:'')
+    +`. Whole match, from the tracking data.`
     :`Team ${side} #${p.num}: no whole-match stats for this player.`;
+  drawAV(m&&m.av);
   draw(true);
 }
 $('pitch').addEventListener('click',e=>{

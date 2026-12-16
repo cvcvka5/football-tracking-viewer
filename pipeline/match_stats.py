@@ -1,6 +1,9 @@
 """Physical stats per player for the whole match, from the Metrica tracking data.
 
-Distance, top speed and time spent sprinting, per team and shirt number. Speeds come from positions
+Distance, top speed and time spent sprinting, per team and shirt number. Also metabolic power (di Prampero and
+Osgnach: energy per kg and metre as a polynomial in the equivalent slope a/g, times speed) with the distance run above
+20 W/kg, and an acceleration-speed profile (the 95th percentile of acceleration in each speed band, plus a straight
+line fitted to the upper part). Speeds come from positions
 measured over a 0.4 s window; values above 11 m/s are treated as tracking glitches and dropped. Time only counts
 while the player has data. Writes web/match-stats.json, keyed by "Home"/"Away" and shirt number.
 """
@@ -38,13 +41,65 @@ def steady(v: np.ndarray) -> np.ndarray:
     return pd.Series(v).rolling(HZ // 2, center=True, min_periods=HZ // 4).median().to_numpy()
 
 
+G, A_MAX, HMLD_W = 9.81, 6.0, 20.0
+
+
+def accel(v: np.ndarray) -> np.ndarray:
+    """Acceleration in m/s2 from the 0.5 s median speed, differenced over 0.4 s and clipped to +-6."""
+    a = np.full(len(v), np.nan)
+    a[SMOOTH:-SMOOTH] = (v[2 * SMOOTH:] - v[: -2 * SMOOTH]) / (2 * SMOOTH / HZ)
+    return np.clip(a, -A_MAX, A_MAX)
+
+
+def metabolic_power(v: np.ndarray, a: np.ndarray) -> np.ndarray:
+    """W/kg. Equivalent slope es = a/g, equivalent mass em = sqrt(es^2 + 1)."""
+    es = a / G
+    em = np.sqrt(es ** 2 + 1)
+    ec = (155.4 * es ** 5 - 30.4 * es ** 4 - 43.3 * es ** 3 + 46.3 * es ** 2 + 19.5 * es + 3.6) * em
+    return ec * v
+
+
+def av_profile(v: np.ndarray, a: np.ndarray) -> dict | None:
+    ok = ~np.isnan(v) & ~np.isnan(a) & (a > 0)
+    v, a = v[ok], a[ok]
+    pts = []
+    for lo in np.arange(1.0, 10.0, 1.0):
+        m = (v >= lo) & (v < lo + 1)
+        if m.sum() >= 25:
+            pts.append((lo + 0.5, float(np.percentile(a[m], 95))))
+    if len(pts) < 4:
+        return None
+    x, y = np.array(pts).T
+    k = x >= x[np.argmax(y)]                    # fit from the peak of the profile to higher speeds
+    if k.sum() < 3:
+        return None
+    slope, a0 = np.polyfit(x[k], y[k], 1)
+    if slope >= 0:
+        return None
+    return {"pts": [[round(float(p), 1), round(float(q), 2)] for p, q in pts],
+            "a0": round(float(a0), 2), "v0": round(float(-a0 / slope), 1)}
+
+
 def player_stats(xy: np.ndarray) -> dict | None:
     raw = speeds(xy)
     ok = ~np.isnan(raw)
     v = steady(raw)
     if ok.sum() < HZ * 60:        # under a minute of data: not a real appearance
         return None
+    acc = accel(v)
+    pw = metabolic_power(v, acc)
+    good = ~np.isnan(pw)
+    hm = good & (pw > HMLD_W)
+    extra = {
+        "kj_per_kg": round(float(np.nansum(pw[good]) / HZ) / 1000, 2),
+        "hmld_m": int(round(float(np.nansum(v[hm]) / HZ), -1)),
+        "hmld_pct": round(100 * float(hm.sum()) / max(1, int(good.sum())), 1),
+    }
+    prof = av_profile(v, acc)
+    if prof:
+        extra["av"] = prof
     return {
+        **extra,
         "minutes": round(float(ok.sum()) / HZ / 60, 1),
         "distance_km": round(float(np.nansum(raw) / HZ) / 1000, 2),
         "top_speed_kmh": round(float(np.nanmax(v)) * 3.6, 1),

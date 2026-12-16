@@ -73,7 +73,14 @@
     if (!mid || !$("matchview").open) return;
     try {
       tl = await get("timeline"); tlPlays = (await get("plays")).filter((p) => p.clock != null); drawTimeline();
-      drawNet(await get("network"));
+      const net = await get("network"); drawNet(net);
+      const nt = net[team];
+      if (nt.graph && nt.nodes[0] && nt.nodes[0].bet != null) {
+        const top = nt.nodes.slice(0, 11).sort((a, b) => b.bet - a.bet);
+        $("netStats").innerHTML = `<caption>Who the passing runs through (Team ${team === "Home" ? "A" : "B"})</caption>
+          <thead><tr><th>Player</th><th>Touches</th><th>Betweenness</th><th>Eigenvector</th><th>Clustering</th></tr></thead><tbody>${top.map((n) => `<tr><th scope="row">#${n.p}</th><td>${n.touches}</td><td>${n.bet.toFixed(2)}</td><td>${n.eig.toFixed(2)}</td><td>${n.clu.toFixed(2)}</td></tr>`).join("")}</tbody>`;
+        $("netStatsText").textContent = `Algebraic connectivity ${nt.graph.lambda2} (higher: the passing network is harder to split into two groups; 0 means it is already split), density ${nt.graph.density}. Betweenness: share of shortest passing routes that run through the player. Eigenvector: linked to well-linked players (1 is the highest). Clustering: how often his partners also pass to each other. Computed on the drawn network only.`;
+      } else { $("netStats").innerHTML = ""; $("netStatsText").textContent = ""; }
       const p = await get("pressing"), rows = ["Home", "Away"].map((k) => {
         const s = p.teams[k];
         return `<tr><th scope="row">Team ${k === "Home" ? "A" : "B"}</th><td>${s.losses}</td><td>${s.regain_pct}%</td><td>${s.avg_near}</td></tr>`;
