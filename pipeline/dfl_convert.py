@@ -14,6 +14,8 @@ What changes on the way:
 - Tracking frames from both halves are put one after the other at 25 per second with no gap.
 - Shirt numbers repeat between the teams, so the away side's columns are named Player<number> too. Home and away
   are always read from separate files, so this does not clash.
+- A shot's end point is set to the goal line the team attacks (found from the goalkeeper's position), because the
+  viewer reads attack direction from shot ends.
 - Events are mapped to Metrica types: PASS (crosses are not marked, kloppy does not expose them), SHOT (goal marked), RECOVERY, BALL LOST
   for an incomplete pass, and SET PIECE for kick-offs, corners, free kicks, goal kicks and throw-ins.
 """
@@ -157,6 +159,37 @@ def event_rows(raw: Path, match: str, ds_meta_path: Path, offset: dict, total: i
     return df[ok].sort_values(["Start Frame"], kind="stable")
 
 
+def patch_shot_ends(folder: Path, name: str) -> dict:
+    """Give every SHOT an end point on the goal line the shooting team attacks, found from the tracking.
+
+    The viewer decides which way a team attacks from where its shots end, and kloppy gives no end point for shots.
+    The goalkeeper is the player whose average x is furthest from the halfway line, so a team whose keeper stays on
+    the left attacks right. The four side-and-half estimates are combined by a weighted vote. Returns {(side, period): attacks_right}.
+    """
+    votes: dict[tuple[str, int], float] = {}
+    for side in ("Home", "Away"):
+        path = folder / f"{name}_RawTrackingData_{side}_Team.csv"
+        hdr = pd.read_csv(path, header=None, skiprows=2, nrows=1).iloc[0].tolist()
+        cols = [i for i in range(3, len(hdr) - 2, 2)]
+        df = pd.read_csv(path, header=None, skiprows=3, usecols=[0] + cols)
+        for period, g in df.groupby(0):
+            means = g.iloc[:, 1:].mean(skipna=True).to_numpy()
+            keeper = means[np.nanargmax(np.abs(means - 0.5))]
+            votes[(side, int(period))] = 0.5 - keeper      # > 0: this team attacks right in this half
+    # The teams swap ends at half time, so all four estimates describe one fact: does Home attack right in half 1?
+    # Let each vote, weighted by how far its goalkeeper was from the halfway line.
+    flip = {("Home", 1): 1, ("Away", 1): -1, ("Home", 2): -1, ("Away", 2): 1}
+    home_right_p1 = sum(flip[k] * v for k, v in votes.items() if k in flip) > 0
+    right = {k: (home_right_p1 == (flip[k] > 0)) for k in flip}
+    ev_path = folder / f"{name}_RawEventsData.csv"
+    ev = pd.read_csv(ev_path)
+    for i, r in ev[ev.Type == "SHOT"].iterrows():
+        goal_x = 1.0 if right.get((r.Team, int(r.Period)), True) else 0.0
+        ev.loc[i, ["End Frame", "End Time [s]", "End X", "End Y"]] = [r["Start Frame"], r["Start Time [s]"], goal_x, 0.5]
+    ev.to_csv(ev_path, index=False, float_format="%.5f", na_rep="NaN")
+    return right
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("raw", type=Path, help="folder with the three XML files")
@@ -173,6 +206,7 @@ def main() -> None:
     meta = _find(a.raw, "DFL_02_01_matchinformation", a.match)
     event_rows(a.raw, a.match, meta, offset, len(period)).to_csv(a.out / f"{name}_RawEventsData.csv", index=False,
                                                    float_format="%.5f", na_rep="NaN")
+    print("attack directions:", patch_shot_ends(a.out, name))
     print("wrote", a.out)
 
 

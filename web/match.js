@@ -80,6 +80,11 @@
       }).join("");
       $("press").innerHTML = `<caption>Counter-pressing: what happens after each lost ball</caption>
         <thead><tr><th></th><th>Balls lost</th><th>Back within ${p.regain_s} s</th><th>Own players within ${p.radius_m} m of the ball, 1 s later</th></tr></thead><tbody>${rows}</tbody>`;
+      const m = await get("missed"), nm = (k) => `Team ${k === "Home" ? "A" : "B"}`;
+      const tr = m.top.slice(0, 8).map((r) => `<tr${r.play ? ` class="jump" data-play="${r.play}" tabindex="0"` : ""}><td>${nm(r.team)} #${r.from} to #${r.to}</td><td>${Math.floor(r.t / 60)}:${String(Math.floor(r.t % 60)).padStart(2, "0")}</td><td>${r.played.toFixed(1)}</td><td>#${r.bestq}: ${r.best.toFixed(1)}</td></tr>`).join("");
+      $("missed").innerHTML = `<caption>Passes where a much better option was open (${m.passes} completed passes checked)</caption>
+        <thead><tr><th>Pass</th><th>Time</th><th>Played</th><th>Best open option</th></tr></thead><tbody>${tr}</tbody>`;
+      $("missedText").textContent = `Mean threat value of the pass played: Team A ${m.teams.Home.mean_played}, Team B ${m.teams.Away.mean_played}. Mean best open option: ${m.teams.Home.mean_best} and ${m.teams.Away.mean_best}. Safe passes score low by design, so the gap says little about any single pass. Rows with a play open it.`;
     } catch (e) { $("netText").textContent = "Could not load the match overview."; }
   }
 
@@ -90,6 +95,7 @@
       document.querySelectorAll("[data-net]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       render();
     }));
+    $("missed").addEventListener("click", (e) => { const r = e.target.closest("[data-play]"); if (r && window.jumpToPlay) window.jumpToPlay(r.dataset.play); });
     $("tl").addEventListener("click", (e) => {
       const cv = $("tl"); if (!tl || !tlPlays.length) return;
       const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * cv.width;

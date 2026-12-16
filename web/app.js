@@ -8,7 +8,7 @@ const cv=$('pitch'),cx=cv.getContext('2d'),sp=$('spark'),sx=sp.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EMBED=new URLSearchParams(location.search).has('embed');
 if(EMBED)document.documentElement.classList.add('embed');
-let qpred=null,MATCHES=[],MATCH='m2',PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,showRuns=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
+let XT=null,XW=null,XTF=null,qpred=null,MATCHES=[],MATCH='m2',PLAYS=[],MSTATS=null,picked=null,cache={},P=null,cur=0,t=0,speed=1,playing=!reduce,showCtrl=true,showTrail=true,showFree=true,showShape=false,showOff=false,showOpt=true,showRuns=true,useBall=false,chartMode='box',rec=null,last=performance.now(),lastKi=-1;
 let S=1,CW=0,CH=0,DPR=1,portrait=false,base=null,ctl=null,ctlg=null,img=null,sparkBuf=null;
 
 /* ---------- data prep ---------- */
@@ -46,7 +46,7 @@ async function build(raw){
   /* pitch control (see pitchcontrol.js) and the free-player check, one pass per frame */
   const N=ps.length,PC=window.PitchControl,GXY=GX*GY;
   const ctrlGrid=new Uint8Array(n*GXY),share=new Float32Array(n),box=new Float32Array(n);
-  const carrier=new Int8Array(n),freeAt=[],press=new Uint8Array(n),lineX=new Float32Array(n);
+  const carrier=new Int8Array(n),freeAt=[],press=new Uint8Array(n),lineX=new Float32Array(n),ent=new Float32Array(n),thr=new Float32Array(n);
   const pl={n:N,x:new Float64Array(N),y:new Float64Array(N),vx:new Float64Array(N),vy:new Float64Array(N),team:new Uint8Array(N)};
   const g=new Float32Array(GXY);
   for(let q=0;q<N;q++)pl.team[q]=ps[q].team;
@@ -59,6 +59,7 @@ async function build(raw){
     PC.controlGrid(pl,GX,GY,PW,PH,g,null,useBall?[ball.x[k],ball.y[k]]:null);
     const off=k*GXY;for(let i=0;i<GXY;i++)ctrlGrid[off+i]=Math.round(g[i]*255);
     const sm=PC.summarise(g,GX,GY,PW,PH,atk);share[k]=sm.share;box[k]=sm.box;
+    ent[k]=window.Threat.entropy(g);if(XW)thr[k]=window.Threat.share(g,atk,XW);
     const fp=PC.freePlayers(pl,ball.x[k],ball.y[k],atk);carrier[k]=fp.carrier;freeAt.push(fp.free);
     lineX[k]=SH.offside(pl,atk,ball.x[k],PW).x;
     press[k]=window.Press.near(pl,ball.x[k],ball.y[k],1-atk,window.Press.RADIUS).count;
@@ -79,11 +80,11 @@ async function build(raw){
     const kk=Math.max(0,Math.min(n-1,Math.round(e.t/dt))),car=ps.findIndex(p=>p.team===atk&&p.num===e.from);
     if(car<0)continue;
     for(let q=0;q<N;q++){pl.x[q]=ps[q].x[kk];pl.y[q]=ps[q].y[kk];pl.vx[q]=ps[q].vx[kk];pl.vy[q]=ps[q].vy[kk];}
-    const played=ps.findIndex(p=>p.team===atk&&p.num===e.to),r=PO.compare(pl,car,atk,played);
+    const played=ps.findIndex(p=>p.team===atk&&p.num===e.to),r=PO.compare(pl,car,atk,played,null,XTF);
     passOpts.push({t:e.t,k:kk,car,played:r.played,best:r.best});
   }
   const passes=events.filter(e=>e.type==='PASS'&&e.team===atk&&e.t<GOAL_AT).length;
-  return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,player:raw.player,events,passes,passOpts,runs,press,carrier,freeAt,gk,own,area,line};
+  return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,player:raw.player,events,passes,passOpts,runs,press,carrier,freeAt,gk,own,area,line,ent,thr};
 }
 function evText(e){
   const who=`Team ${e.team===0?'A':'B'} #${e.from}`,s=e.sub.toLowerCase().replace(/-/g,' ');
@@ -136,6 +137,9 @@ function chartSpec(){
       series:[{v:P.line[0],c:ca,l:'A'},{v:P.line[1],c:cb,l:'B'}]};}
   if(chartMode==='press'){const mx=Math.max(4,Math.max(...P.press));
     return {title:'Pressure on the ball: defenders within 8 m',min:0,max:mx,ticks:[0,mx/2,mx],fmt:v=>String(Math.round(v)),series:[{v:Array.from(P.press),c:P.atk===0?cb:ca,l:'defenders'}]};}
+  if(chartMode==='entropy'){const lo=Math.max(0,Math.floor(Math.min(...P.ent)*20)/20-.05),hi=Math.min(1,Math.ceil(Math.max(...P.ent)*20)/20+.05);
+    return {title:'Contestedness in bits: 0 = every spot clearly one team\'s, 1 = all coin flips',min:lo,max:hi,ticks:[lo,(lo+hi)/2,hi],fmt:v=>v.toFixed(2),series:[{v:Array.from(P.ent),c:COL.mute,l:'entropy'}]};}
+  if(chartMode==='threat')return {title:'Threat-weighted control: the attackers\' share of the pitch\'s expected threat',min:0,max:1,ticks:[0,.5,1],fmt:v=>Math.round(v*100)+'%',series:[{v:Array.from(P.thr),c:P.atk===0?ca:cb,l:'share'}]};
   return {title:'Penalty-box control, attacking team',min:0,max:1,ticks:[0,.5,1],fmt:v=>Math.round(v*100)+'%',series:[{v:P.box,c:P.atk===0?ca:cb}]};
 }
 function buildSpark(){
@@ -298,10 +302,10 @@ function hud(ki,ev){
   $('at').textContent=Math.round(P.box[ki]*100)+'% held by the attackers';
   let extra='';
   const po=showOpt&&P.passOpts.find(o=>t>=o.t&&t<o.t+1);
-  if(po){const f=v=>v.score.toFixed(1),pn=q=>'#'+P.ps[q].num;
-    if(!po.best)extra=po.played&&po.played.score>0?` · forward value ${f(po.played)}`:' · no forward option was open';
-    else if(po.played&&po.played.q===po.best.q)extra=` · best forward option (value ${f(po.best)})`;
-    else extra=` · value ${po.played?f(po.played):'0.0'}; best forward option was ${pn(po.best.q)} (${f(po.best)})`;}
+  if(po){const f=v=>v.score.toFixed(1),pn=q=>'#'+P.ps[q].num,by=o=>o&&o.out?`, goes past ${o.out}`:'';
+    if(!po.best)extra=po.played&&po.played.score>0?` · threat value ${f(po.played)}${by(po.played)}`:' · no option that added threat was open';
+    else if(po.played&&po.played.q===po.best.q)extra=` · best option (threat value ${f(po.best)}${by(po.best)})`;
+    else extra=` · threat value ${po.played?f(po.played)+by(po.played):'0.0'}; best option was ${pn(po.best.q)} (${f(po.best)}${by(po.best)})`;}
   const run=showRuns&&P.runs.find(r=>ki>=r.k0&&ki<=r.k1+12);
   if(run)extra+=` · #${P.ps[run.q].num} runs ${run.gain.toFixed(0)} m forward${run.behind?' in behind the line':''}, ${Math.round(run.open*100)}% open on arrival`;
   $('tick').textContent=(ev?evText(ev):'')+extra;
@@ -365,10 +369,16 @@ function setupMatchPicker(){
     startMatch();
   };
 }
+async function loadXT(){
+  try{const r=await fetch('data/xt.json');if(!r.ok)throw 0;XT=await r.json();
+    XW=window.Threat.weights(XT,GX,GY);XTF=(x,y)=>window.Threat.xtAt(XT,x,y,PW,PH);}
+  catch(e){XT=XW=XTF=null;}   /* without the grid the threat chart stays flat and pass options fall back to metres gained */
+}
 function init(){
   $('status').hidden=false;$('statusText').textContent='Loading match data…';$('retry').hidden=true;
   fetch('data/matches.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(async list=>{
     if(!Array.isArray(list)||!list.length)throw new Error('empty');
+    await loadXT();
     MATCHES=list;
     const h=new URLSearchParams(location.hash.slice(1)),tt=h.get('t');
     /* links without m= are from before there were several matches: they point at sample game 2 */

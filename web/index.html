@@ -38,18 +38,20 @@
     <canvas id="pitch" role="img" aria-label="Animated top-down pitch with player positions"></canvas>
     <div class="status" id="status" role="status"><span id="statusText">Loading match data…</span><button id="retry" hidden>Try again</button></div>
   </div>
-  <div class="row chartrow" role="group" aria-label="Chart"><button data-chart="box" aria-pressed="true">Penalty box</button><button data-chart="area" aria-pressed="false">Compactness</button><button data-chart="line" aria-pressed="false">Defensive line</button><button data-chart="press" aria-pressed="false">Pressure</button></div>
+  <div class="row chartrow" role="group" aria-label="Chart"><button data-chart="box" aria-pressed="true">Penalty box</button><button data-chart="area" aria-pressed="false">Compactness</button><button data-chart="line" aria-pressed="false">Defensive line</button><button data-chart="press" aria-pressed="false">Pressure</button><button data-chart="entropy" aria-pressed="false">Contestedness</button><button data-chart="threat" aria-pressed="false">Threat share</button></div>
   <div class="row" id="cams" role="group" aria-label="3D camera" hidden><button data-cam="tactical" aria-pressed="true">Tactical</button><button data-cam="broadcast" aria-pressed="false">Broadcast</button><button data-cam="follow" aria-pressed="false">Follow ball</button><span class="note">Drag to turn, scroll to zoom. Heights are for drawing only.</span></div>
   <canvas id="spark" role="img" aria-label="Chart over time. Click to jump to a moment or an event."></canvas>
 
   <details id="matchview" class="matchview">
-    <summary>Match overview: timeline, passing network and pressing</summary>
+    <summary>Match overview: timeline, passing network, pressing and open passes</summary>
     <canvas id="tl" role="img" aria-label="Share of the pitch controlled by team A across the match, with the plays marked"></canvas>
     <p id="tlText" class="note"></p>
     <div class="row" role="group" aria-label="Team"><button data-net="Home" aria-pressed="true">Team A</button><button data-net="Away" aria-pressed="false">Team B</button></div>
     <canvas id="net" role="img" aria-label="Passing network of the chosen team"></canvas>
     <p id="netText" class="note"></p>
     <table id="press" class="press"></table>
+    <table id="missed" class="press"></table>
+    <p id="missedText" class="note"></p>
   </details>
 
   <p id="pinfo" class="pinfo" hidden></p>
@@ -77,7 +79,7 @@
     <div class="grp" role="group" aria-label="Display options">
       <button id="tView" aria-pressed="false" title="See the play from a camera you can move. Player positions are real; players are drawn larger than life and the ball stays on the ground, since the data has no ball height.">3D view</button>
       <button id="tCtrl" aria-pressed="true">Pitch control</button>
-      <button id="tOpt" aria-pressed="true" title="At each pass, compare it with the best open forward option. A rule of thumb: control of the spot times metres gained.">Pass options</button>
+      <button id="tOpt" aria-pressed="true" title="At each pass, compare it with the best open forward option. A rule of thumb: control of the spot times the gain in expected threat.">Pass options</button>
       <button id="tRuns" aria-pressed="true" title="Forward runs of attackers without the ball: at least 5 m/s for 1 s, 8 m gained. Solid: a run in behind the offside line.">Runs</button>
       <button id="tBall" aria-pressed="false" title="Let the ball's travel time matter. Experimental: see docs/model-fit.md">Ball-aware</button>
       <button id="tFree" aria-pressed="true">Free players</button>
@@ -96,11 +98,13 @@
     <p>Pitch control is a simplified time-to-intercept model. Each player keeps moving for 0.7 s, then runs straight to a point at 5 m/s, and a team's arrival time is its fastest player's. The chance a team controls the point comes from the gap between the two arrival times. Strong colour means a clear advantage, no colour means it's contested. By default it ignores the ball; the Ball-aware button lets the ball's travel time matter. Neither version is clearly better at predicting real passes in these two matches (1,517 passes, see docs/model-fit.md), so treat it as a rough guide.</p>
     <p>A teammate counts as free when his team controls the ground he stands on with at least 60% probability, no defender is within 2.5 m of the straight pass line from the player on the ball, and the pass is under 35 m.</p>
     <p>Runs are forward sprints without the ball (at least 5 m/s for 1 s, 8 m gained, within 45 degrees of straight at goal). A solid arrow is a run from level with or behind the offside line to beyond it. "Open on arrival" is the attackers' pitch control where the run ended.</p>
-    <p>Pass options compare each pass with the best open forward option at that moment. The value is the attackers' control of the spot times the metres gained towards goal. It is a rule of thumb, it ignores what happened next, and it is not a judgement of the passer.</p>
+    <p>Pass options compare each pass with the best open forward option at that moment. The value is the attackers' control of the spot times the gain in expected threat (xT, fitted on the nine matches here, so a rough surface). Defenders bypassed counts the opponents between the ball and the target. It is a rule of thumb, it ignores what happened next, and it is not a judgement of the passer.</p>
+    <p>Contestedness is the average uncertainty of the control model across the pitch, in bits: high when most of the pitch could go either way. Threat share is the part of the total expected threat that the attackers' control covers.</p>
   </footer>
 </main>
 <script src="lib/pitchcontrol.js"></script>
 <script src="lib/shape.js"></script>
+<script src="lib/threat.js"></script>
 <script src="lib/options.js"></script>
 <script src="lib/press.js"></script>
 <script src="lib/runs.js"></script>

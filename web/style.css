@@ -94,3 +94,4 @@ footer a{color:var(--focus)}
 .embed .own{display:none}
 #cams[hidden]{display:none}
 .embed #tView,.embed #cams{display:none}
+.press tr.jump{cursor:pointer}.press tr.jump:hover{background:var(--on)}

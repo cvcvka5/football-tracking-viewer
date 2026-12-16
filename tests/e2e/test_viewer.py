@@ -237,3 +237,11 @@ def test_a_bundesliga_match_loads_with_22_players(page, site):
     assert page.evaluate("MATCHES.some(m => m.id === 'd1')")
     assert page.evaluate("P.ps.length") == 22
     assert page.evaluate("P.raw.kind") == "goal"
+
+
+def test_match_overview_lists_open_passes(page, site):
+    ready(page, site + "/index.html")
+    page.evaluate("document.getElementById('matchview').open = true")
+    page.wait_for_selector("#missed tbody tr", timeout=10000)
+    assert page.locator("#missed tbody tr").count() >= 5
+    assert "Played" in page.inner_text("#missed")

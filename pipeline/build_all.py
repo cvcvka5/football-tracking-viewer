@@ -17,6 +17,8 @@ import match_stats as ms  # noqa: E402
 import network  # noqa: E402
 import pressing  # noqa: E402
 import timeline  # noqa: E402
+import missed  # noqa: E402
+import xt as xtmod  # noqa: E402
 
 MATCHES = [("m1", "Sample Game 1", "Sample_Game_1"), ("m2", "Sample Game 2", "Sample_Game_2")]
 
@@ -39,6 +41,12 @@ def build_all(root: Path, out: Path, dfl_cache: Path | None = None) -> list[dict
     games = [(mid, name, root / "data" / folder) for mid, name, folder in MATCHES]
     if dfl_cache is not None:
         games += dfl_matches(dfl_cache)
+    # Expected threat is refitted whenever the DFL files are at hand, otherwise the committed web/data/xt.json is used.
+    out.mkdir(parents=True, exist_ok=True)
+    xt_path = out / "xt.json"
+    dirs = [g for _, _, g in games if g.is_dir()]
+    if dfl_cache is not None and any(p.is_dir() for p in dfl_cache.glob("J03*")) or not xt_path.exists():
+        xt_path.write_text(json.dumps(xtmod.fit(dirs), separators=(",", ":")) + "\n")
     for mid, name, game_dir in games:
         if not game_dir.is_dir():
             print(f"skip {name}: {game_dir} not found", file=sys.stderr)
@@ -50,6 +58,7 @@ def build_all(root: Path, out: Path, dfl_cache: Path | None = None) -> list[dict
         (mdir / "pressing.json").write_text(json.dumps(pressing.analyse(game_dir), separators=(",", ":")) + "\n")
         (mdir / "network.json").write_text(json.dumps(network.analyse(game_dir), separators=(",", ":")) + "\n")
         (mdir / "timeline.json").write_text(json.dumps(timeline.analyse(game_dir), separators=(",", ":")) + "\n")
+        missed.write(game_dir, xt_path, json.loads((mdir / "plays.json").read_text()), mdir / "missed.json")
         by = {k: sum(p["kind"] == k for p in plays) for k in bp.KINDS}
         index.append({"id": mid, "name": name, "plays": by})
         print(f"{name}: {len(plays)} plays {by}")
