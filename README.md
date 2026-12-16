@@ -28,13 +28,13 @@ Live demo: https://cvcvka5.github.io/football-tracking-viewer/
 | 3D view | The same play from a camera you can turn and zoom, with Tactical, Broadcast and Follow ball presets. Player positions are the tracking data. |
 | Pitch control | A tint for which team would probably reach each spot first, with an optional ball-aware version. |
 | Free players | Green rings on teammates who were open for a pass. |
-| Pass options | At each pass, the pass played (white line) against the best open forward option (dashed amber), with a value for each. |
+| Pass options | At each pass, the pass played (white line) against the best open forward option (dashed amber), with an expected-threat (xT) value for each and the number of defenders bypassed. |
 | Forward runs | Cyan arrows for attackers without the ball who ran hard towards goal. Solid ones started at or behind the offside line. |
-| Team shape | Convex hull, width, depth and defensive line height, with charts. The offside line can be drawn. |
-| Charts | Penalty-box control, compactness, defensive line height and pressure, with event ticks. Click to jump or snap to an event. |
-| Player stats | Click a player for distance, top speed and sprints over the whole match. |
+| Team shape | Convex hull, width, depth, stretch index, length/width ratio and defensive line height, plus each team's nearest-player space and the cell of the player on the ball. The offside line can be drawn. |
+| Charts | Penalty-box control, compactness, defensive line height, pressure, contestedness (entropy of the control model) and threat share, with event ticks. Click to jump or snap to an event. |
+| Player stats | Click a player for distance, top speed, sprints, metabolic load (kJ/kg, distance above 20 W/kg) and an acceleration-speed profile with a fitted line. The load and profile come from the pipeline, so matches loaded in the browser show the basic numbers only. |
 | Search | A rule-based query box: `counter attack shots`, `team b goals second half`, `passes <= 3 goals`. |
-| Match overview | Pitch control across the whole match, a passing network per team, a counter-pressing table. |
+| Match overview | Pitch control across the whole match, a passing network per team, a counter-pressing table, a table of completed passes where a much better option was open, and network measures (betweenness, eigenvector centrality, clustering, algebraic connectivity). |
 | Nine matches | Metrica sample games 1 and 2 and seven Bundesliga matches from the DFL's open dataset, picked from a selector. |
 | Your data | Drop three CSV files in the page and they become a third match. |
 | Sharing | Copy link keeps the play and second in the URL. Save clip records the pitch. Each goal has a share page with its own social image and an MP4. |
