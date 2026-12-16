@@ -80,7 +80,27 @@ def av_profile(v: np.ndarray, a: np.ndarray) -> dict | None:
             "a0": round(float(a0), 2), "v0": round(float(-a0 / slope), 1)}
 
 
-def player_stats(xy: np.ndarray) -> dict | None:
+def half_stats(xy: np.ndarray, period: np.ndarray) -> dict:
+    """Distance, top speed, sprints and metabolic load per half, from the same signals as the whole-match numbers."""
+    raw = speeds(xy)
+    v = steady(raw)
+    pw = metabolic_power(v, accel(v))
+    out = {}
+    for h in (1, 2):
+        m = period == h
+        r = np.where(m, raw, np.nan)
+        vh = np.where(m, v, np.nan)
+        if np.isnan(r).all():
+            continue
+        out[str(h)] = {"distance_km": round(float(np.nansum(r) / HZ) / 1000, 2),
+                       "top_speed_kmh": round(float(np.nanmax(vh)) * 3.6, 1) if (~np.isnan(vh)).any() else 0.0,
+                       "sprints": int(((vh[1:] >= SPRINT) & (vh[:-1] < SPRINT)).sum()),
+                       "kj_per_kg": round(float(np.nansum(np.where(m, pw, np.nan)) / HZ) / 1000, 2),
+                       "hmld_m": int(round(float(np.nansum(np.where(m & (pw > HMLD_W), v, np.nan)) / HZ), -1))}
+    return out
+
+
+def player_stats(xy: np.ndarray, period: np.ndarray | None = None) -> dict | None:
     raw = speeds(xy)
     ok = ~np.isnan(raw)
     v = steady(raw)
@@ -98,6 +118,8 @@ def player_stats(xy: np.ndarray) -> dict | None:
     prof = av_profile(v, acc)
     if prof:
         extra["av"] = prof
+    if period is not None:
+        extra["half"] = half_stats(xy, period)
     return {
         **extra,
         "minutes": round(float(ok.sum()) / HZ / 60, 1),
@@ -112,12 +134,14 @@ def match_stats(game_dir: Path) -> dict:
     prefix = file_prefix(game_dir)
     out: dict = {}
     for side in ("Home", "Away"):
-        _, tracks = load_tracking(Path(f"{prefix}RawTrackingData_{side}_Team.csv"))
+        csv = Path(f"{prefix}RawTrackingData_{side}_Team.csv")
+        _, tracks = load_tracking(csv)
+        period = pd.read_csv(csv, header=None, skiprows=3, usecols=[0]).iloc[:, 0].to_numpy()
         out[side] = {}
         for name, xy in tracks.items():
             if name == "Ball":
                 continue
-            s = player_stats(xy)
+            s = player_stats(xy, period)
             if s:
                 out[side][shirt(name)] = s
     return out

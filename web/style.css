@@ -97,3 +97,4 @@ footer a{color:var(--focus)}
 .press tr.jump{cursor:pointer}.press tr.jump:hover{background:var(--on)}
 .avc{display:block;width:100%;max-width:420px;height:150px;margin:4px 0 8px;border:1px solid var(--line);border-radius:6px}
 .labrow{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:8px 0}.labrow label{display:flex;gap:8px;align-items:center;color:var(--mute)}#labRel{width:100%;max-width:420px;height:220px;display:block;margin-top:8px}
+.qans{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;max-width:620px}.qans h3{margin:0 0 6px;font-size:.95rem}.qans ol{margin:0;padding-left:1.3em}.qans li{padding:2px 0}.qans button{margin-left:6px;padding:2px 8px}

@@ -264,3 +264,16 @@ def test_scoring_space_toggle_and_chart(page, site):
     assert page.get_attribute("#tObso", "aria-pressed") == "true"
     page.click("[data-chart=obso]")
     assert page.get_attribute("[data-chart=obso]", "aria-pressed") == "true"
+
+
+def test_a_plain_language_question_gets_a_numbered_answer(page, site):
+    ready(page, site + "/index.html")
+    page.fill("#qs", "who ran the most in the second half?")
+    page.press("#qs", "Enter")
+    page.wait_for_selector("#qans li", timeout=10000)
+    assert page.locator("#qans li").count() == 5
+    assert "km" in page.inner_text("#qans")
+    page.fill("#qs", "biggest missed passes")
+    page.press("#qs", "Enter")
+    page.wait_for_function("document.querySelector('#qans h3') && document.querySelector('#qans h3').textContent.includes('better option')", timeout=10000)
+    assert page.locator("#qans li").count() == 5

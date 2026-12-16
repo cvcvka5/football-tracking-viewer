@@ -542,11 +542,32 @@ $('pitch').addEventListener('click',e=>{
 
 
 /* ---------- search (lib/query.js) ---------- */
-function clearQuery(){qpred=null;$('qs').value='';$('qmsg').textContent='';}
+function clearQuery(){qpred=null;$('qs').value='';$('qmsg').textContent='';$('qans').hidden=true;}
+const qcache={};
+async function matchJSON(name){const k=MATCH+'/'+name;if(k in qcache)return qcache[k];
+  try{const r=await fetch(`data/${MATCH}/${name}.json`);qcache[k]=r.ok?await r.json():null;}catch(e){qcache[k]=null;}return qcache[k];}
+async function askQuestion(text){
+  const mid=MATCH,data={stats:MSTATS};
+  for(const n of ['network','missed','timeline','pressing'])data[n]=await matchJSON(n);
+  if(!data.stats)data.stats=await matchJSON('match-stats');
+  if(mid!==MATCH)return;
+  const a=window.MatchQuestions.answer(text,data),box=$('qans');
+  qpred=null;renderList();box.hidden=false;box.replaceChildren();
+  const h=document.createElement('h3');h.textContent=a.title;box.append(h);
+  if(a.rows.length){const ol=document.createElement('ol');
+    for(const r of a.rows){const li=document.createElement('li');li.append(`${r.label}: ${r.value}`);
+      if(r.play){const i=PLAYS.findIndex(p=>p.id===r.play);if(i>=0){const b=document.createElement('button');b.textContent='Open play';b.onclick=()=>load(i);li.append(b);}}
+      ol.append(li);}
+    box.append(ol);}
+  if(a.note){const n=document.createElement('p');n.className='note';n.textContent=a.note;box.append(n);}
+  $('qmsg').textContent=a.ok?'Answered from numbers computed for this match (no language model).':'';
+}
 $('qform').addEventListener('submit',e=>{
   e.preventDefault();
   const text=$('qs').value.trim();
   if(!text){clearQuery();renderList();return;}
+  if(window.MatchQuestions.looksLikeQuestion(text)){askQuestion(text);return;}
+  $('qans').hidden=true;
   const q=PlayQuery.parse(text);
   if(!q.ok){
     qpred=null;renderList();

@@ -29,8 +29,9 @@
     <label class="drop" id="drop">Choose the three files, or drop them here<input id="ownfiles" type="file" accept=".csv,text/csv" multiple></label>
     <p id="ownmsg" class="note" role="status"></p>
   </details>
-  <form id="qform" class="qform" role="search"><input id="qs" type="search" aria-label="Search plays" placeholder="Search this match: counter attack shots, team b goals, passes &lt;= 3"><button type="submit">Search</button></form>
+  <form id="qform" class="qform" role="search"><input id="qs" type="search" aria-label="Search plays or ask a question about the match" placeholder="Search plays or ask: counter attack shots, who ran the most in the second half?"><button type="submit">Search</button></form>
   <p id="qmsg" class="note" role="status"></p>
+  <div id="qans" class="qans" hidden></div>
   <div class="row kinds" id="kinds" role="group" aria-label="Kind of play"></div>
   <div class="plays" id="plays" role="group" aria-label="Choose a play"></div>
 
@@ -128,6 +129,7 @@
 <script src="lib/press.js"></script>
 <script src="lib/runs.js"></script>
 <script src="lib/query.js"></script>
+<script src="lib/questions.js"></script>
 <script src="lib/ingest.js"></script>
 <script src="lib/modellab.js"></script>
 <script src="lab.js"></script>

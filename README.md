@@ -172,6 +172,8 @@ The model ignores player quality, fatigue and acceleration, and "free" is a geom
 
 ## Data and licence
 
+Loaders and their limits are in [docs/data-sources.md](docs/data-sources.md).
+
 The Metrica sample matches are Metrica Sports' open data: https://github.com/metrica-sports/sample-data (Sample Games 1 and 2). The data is not in this repo. Metrica's repo does not state a licence, so check their terms before using the data, the published clips or the site commercially.
 
 The seven Bundesliga matches (2022/23, first and second division, TRACAB tracking and official events) come from the DFL's open dataset, released under CC BY 4.0: Bassek, M., Rein, R., Weber, H. and Memmert, D. (2025), An integrated dataset of spatiotemporal and event data in elite soccer, Scientific Data 12, 195, https://doi.org/10.1038/s41597-025-04505-y. Data provided with the authorisation of the Deutsche Fußball Liga (DFL). The raw files are about 370 MB each and are not in this repo. `pip install kloppy` and then `python pipeline/fetch_dfl.py` download and converts them, and the play files derived from them (`web/data/d1` to `d7`) are committed so the site builds without the download. These are derived from the DFL data and carry the same CC BY 4.0 credit. Two limits of the conversion: crosses are not marked, because the parser does not expose them, and a handful of events per match whose timestamps fall outside their half are dropped.
