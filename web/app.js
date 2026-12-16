@@ -59,7 +59,7 @@ async function build(raw){
     PC.controlGrid(pl,GX,GY,PW,PH,g,null,useBall?[ball.x[k],ball.y[k]]:null);
     const off=k*GXY;for(let i=0;i<GXY;i++)ctrlGrid[off+i]=Math.round(g[i]*255);
     const sm=PC.summarise(g,GX,GY,PW,PH,atk);share[k]=sm.share;box[k]=sm.box;
-    ent[k]=window.Threat.entropy(g);if(XW){thr[k]=window.Threat.share(g,atk,XW);ob[k]=window.Threat.obso(g,atk,XW,ball.x[k],ball.y[k],GX,GY,PW,PH,OB_TAU).sum*1000;}
+    ent[k]=window.Threat.entropy(g);if(XW){thr[k]=window.Threat.share(g,atk,XW);}
     const fp=PC.freePlayers(pl,ball.x[k],ball.y[k],atk);carrier[k]=fp.carrier;freeAt.push(fp.free);
     lineX[k]=SH.offside(pl,atk,ball.x[k],PW).x;
     press[k]=window.Press.near(pl,ball.x[k],ball.y[k],1-atk,window.Press.RADIUS).count;
@@ -139,7 +139,8 @@ function chartSpec(){
     return {title:'Pressure on the ball: defenders within 8 m',min:0,max:mx,ticks:[0,mx/2,mx],fmt:v=>String(Math.round(v)),series:[{v:Array.from(P.press),c:P.atk===0?cb:ca,l:'defenders'}]};}
   if(chartMode==='entropy'){const lo=Math.max(0,Math.floor(Math.min(...P.ent)*20)/20-.05),hi=Math.min(1,Math.ceil(Math.max(...P.ent)*20)/20+.05);
     return {title:'Contestedness in bits: 0 = every spot clearly one team\'s, 1 = all coin flips',min:lo,max:hi,ticks:[lo,(lo+hi)/2,hi],fmt:v=>v.toFixed(2),series:[{v:Array.from(P.ent),c:COL.mute,l:'entropy'}]};}
-  if(chartMode==='obso'){const mx=Math.max(1e-6,...P.ob);return {title:'Off-ball scoring opportunity, simplified (sum over the pitch, arbitrary units)',min:0,max:mx*1.1,ticks:[0,mx/2,mx],fmt:v=>v.toFixed(1),series:[{v:Array.from(P.ob),c:P.atk===0?ca:cb,l:'attack'}]};}
+  if(chartMode==='obso'){if(!P.obDone&&XW){const g=new Float32Array(GX*GY);for(let k=0;k<P.n;k++){for(let i=0;i<GX*GY;i++)g[i]=P.ctrl[k*GX*GY+i]/255;P.ob[k]=window.Threat.obso(g,P.atk,XW,P.ball.x[k],P.ball.y[k],GX,GY,PW,PH,OB_TAU).sum*1000;}P.obDone=true;}
+    const mx=Math.max(1e-6,...P.ob);return {title:'Off-ball scoring opportunity, simplified (sum over the pitch, arbitrary units)',min:0,max:mx*1.1,ticks:[0,mx/2,mx],fmt:v=>v.toFixed(1),series:[{v:Array.from(P.ob),c:P.atk===0?ca:cb,l:'attack'}]};}
   if(chartMode==='threat')return {title:'Threat-weighted control: the attackers\' share of the pitch\'s expected threat',min:0,max:1,ticks:[0,.5,1],fmt:v=>Math.round(v*100)+'%',series:[{v:Array.from(P.thr),c:P.atk===0?ca:cb,l:'share'}]};
   return {title:'Penalty-box control, attacking team',min:0,max:1,ticks:[0,.5,1],fmt:v=>Math.round(v*100)+'%',series:[{v:P.box,c:P.atk===0?ca:cb}]};
 }
