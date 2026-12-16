@@ -59,7 +59,7 @@ def test_loads_the_first_goal_with_four_kind_filters(page, site):
     assert page.locator("#kinds button").count() == 4
     assert page.evaluate("P.raw.kind") == "goal"
     assert page.evaluate("PLAYS.length") >= 40
-    assert page.evaluate("MATCHES.length") == 2
+    assert page.evaluate("MATCHES.length") >= 2
 
 
 def test_switching_kind_and_play(page, site):
@@ -230,3 +230,10 @@ def test_3d_view_draws_orbits_and_leaves_the_2d_view_alone(page, site):
     assert not page.is_visible("#cams")
     page.evaluate("t=13;draw(true)")
     assert page.evaluate("view3D") is False                        # back on the flat pitch
+
+
+def test_a_bundesliga_match_loads_with_22_players(page, site):
+    ready(page, site + "/index.html#m=d1&p=g01&t=0")
+    assert page.evaluate("MATCHES.some(m => m.id === 'd1')")
+    assert page.evaluate("P.ps.length") == 22
+    assert page.evaluate("P.raw.kind") == "goal"

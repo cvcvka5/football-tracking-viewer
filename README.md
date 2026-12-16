@@ -35,7 +35,7 @@ Live demo: https://cvcvka5.github.io/football-tracking-viewer/
 | Player stats | Click a player for distance, top speed and sprints over the whole match. |
 | Search | A rule-based query box: `counter attack shots`, `team b goals second half`, `passes <= 3 goals`. |
 | Match overview | Pitch control across the whole match, a passing network per team, a counter-pressing table. |
-| Two matches | Metrica sample games 1 and 2, picked from a selector. |
+| Nine matches | Metrica sample games 1 and 2 and seven Bundesliga matches from the DFL's open dataset, picked from a selector. |
 | Your data | Drop three CSV files in the page and they become a third match. |
 | Sharing | Copy link keeps the play and second in the URL. Save clip records the pitch. Each goal has a share page with its own social image and an MP4. |
 
@@ -170,6 +170,8 @@ The model ignores player quality, fatigue and acceleration, and "free" is a geom
 
 ## Data and licence
 
-The sample matches are Metrica Sports' open data: https://github.com/metrica-sports/sample-data (Sample Games 1 and 2). The data is not in this repo. The play files, share pages, social images and clips are derived from it, so they are generated on build and ignored by git. Metrica's repo does not state a licence, so check their terms before using the data, the published clips or the site commercially. The example in `examples/` is made up and under the repo's licence.
+The Metrica sample matches are Metrica Sports' open data: https://github.com/metrica-sports/sample-data (Sample Games 1 and 2). The data is not in this repo. Metrica's repo does not state a licence, so check their terms before using the data, the published clips or the site commercially.
 
-The code is MIT, see `LICENSE`.
+The seven Bundesliga matches (2022/23, first and second division, TRACAB tracking and official events) come from the DFL's open dataset, released under CC BY 4.0: Bassek, M., Rein, R., Weber, H. and Memmert, D. (2025), An integrated dataset of spatiotemporal and event data in elite soccer, Scientific Data 12, 195, https://doi.org/10.1038/s41597-025-04505-y. Data provided with the authorisation of the Deutsche Fußball Liga (DFL). The raw files are about 370 MB each and are not in this repo. `pip install kloppy` and then `python pipeline/fetch_dfl.py` download and converts them, and the play files derived from them (`web/data/d1` to `d7`) are committed so the site builds without the download. These are derived from the DFL data and carry the same CC BY 4.0 credit. Two limits of the conversion: crosses are not marked, because the parser does not expose them, and a handful of events per match whose timestamps fall outside their half are dropped.
+
+Everything else in the other generated files (share pages, social images, clips) is derived from the data above and ignored by git. The example in `examples/` is made up and under the repo's licence.

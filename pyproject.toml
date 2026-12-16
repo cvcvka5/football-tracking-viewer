@@ -14,13 +14,14 @@ dependencies = ["numpy>=1.26", "pandas>=2.1"]
 [project.optional-dependencies]
 render = ["playwright>=1.40", "Pillow>=10"]
 dev = ["pytest>=8"]
+dfl = ["kloppy>=3.15"]
 
 [project.scripts]
 football-tracking = "cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "pipeline" }
-py-modules = ["cli", "build_plays", "pitch_control", "fit_model", "match_stats", "render_assets", "build_all", "pressing", "network", "timeline"]
+py-modules = ["cli", "build_plays", "pitch_control", "fit_model", "match_stats", "render_assets", "build_all", "pressing", "network", "timeline", "dfl_convert", "fetch_dfl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
