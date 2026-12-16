@@ -29,3 +29,12 @@ def test_network_metrics_star_and_triangle():
     tri = network.graph_metrics(tri_nodes, [{"a": a, "b": b, "n": 5} for a, b in (("0", "1"), ("1", "2"), ("0", "2"))])
     assert tri_nodes[0]["clu"] == 1.0 and tri["density"] == 1.0
     assert tri["lambda2"] > star["lambda2"]
+
+
+def test_xt_grid_rises_towards_goal():
+    import numpy as np
+    xt = json.loads((DATA / "xt.json").read_text())
+    g = np.array(xt["xt"]).reshape(xt["ny"], xt["nx"])
+    cols = g.mean(0)
+    assert cols[-1] > 3 * cols[0] and cols[-2] > cols[len(cols) // 2]
+    assert xt["n"]["shots"] > 100 and 0 < min(xt["xt"]) and max(xt["xt"]) < 0.5

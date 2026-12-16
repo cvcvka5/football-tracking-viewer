@@ -3,6 +3,9 @@
   football-tracking build   [--game-dir DIR]   plays.json and one file per play, for the viewer
   football-tracking stats   [--game-dir DIR]   whole-match distance, top speed and sprints
   football-tracking fit     [--game-dir DIR]   check how well pitch control predicts passes in that match
+  football-tracking all                        every match: plays, stats, overview, xT, missed passes, model lab data
+  football-tracking dfl                        download the DFL open matches and convert them (needs kloppy)
+  football-tracking xt                         refit the expected-threat grid
   football-tracking render  [--kinds goal]     share pages, social images and (with --clips) MP4s
   football-tracking serve                      open the viewer on http://localhost:8000
 
@@ -39,9 +42,9 @@ def main(argv: list[str] | None = None) -> None:
     cmd, rest = argv[0], argv[1:]
     if cmd == "serve":
         return serve(rest)
-    names = {"build": "build_plays", "stats": "match_stats", "fit": "fit_model", "render": "render_assets"}
+    names = {"build": "build_plays", "stats": "match_stats", "fit": "fit_model", "render": "render_assets", "all": "build_all", "dfl": "fetch_dfl", "xt": "xt"}
     if cmd not in names:
-        raise SystemExit(f"Unknown command '{cmd}'. Try: build, stats, fit, render, serve.")
+        raise SystemExit(f"Unknown command '{cmd}'. Try: build, stats, fit, all, dfl, xt, render, serve.")
     import importlib
 
     sys.argv = [f"football-tracking {cmd}"] + rest

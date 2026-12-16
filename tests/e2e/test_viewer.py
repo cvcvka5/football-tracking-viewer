@@ -287,3 +287,28 @@ def test_a_long_format_file_plus_events_loads_like_the_example(page, site):
     page.wait_for_function("document.getElementById('ownmsg').textContent.includes('Loaded')", timeout=30000)
     msg = page.inner_text("#ownmsg")
     assert "metres from a corner" in msg and "resampled to 25 Hz" in msg, msg
+
+
+def test_no_sideways_scroll_on_a_phone_with_every_panel_open(browser, site):
+    p = browser.new_page(viewport={"width": 390, "height": 800})
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    ready(p, site + "/index.html")
+    p.evaluate("document.getElementById('matchview').open = true; document.getElementById('lab').open = true")
+    p.click("#tShape")
+    p.wait_for_timeout(800)
+    assert p.evaluate("document.documentElement.scrollWidth") <= 391
+    assert errors == []
+    p.close()
+
+
+def test_a_loaded_game_survives_the_overview_and_questions(page, site):
+    ready(page, site + "/index.html")
+    page.evaluate("document.querySelector('details:has(#ownfiles)').open = true")
+    page.set_input_files("#ownfiles", sorted(str(f) for f in EXAMPLE.glob("*.csv")))
+    page.wait_for_function("document.getElementById('ownmsg').textContent.includes('Loaded')", timeout=30000)
+    page.evaluate("document.getElementById('matchview').open = true; document.getElementById('lab').open = true")
+    page.fill("#qs", "who ran the most?")
+    page.press("#qs", "Enter")
+    page.wait_for_selector("#qans h3", timeout=10000)
+    page.wait_for_timeout(500)

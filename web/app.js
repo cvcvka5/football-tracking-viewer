@@ -545,7 +545,7 @@ $('pitch').addEventListener('click',e=>{
 /* ---------- search (lib/query.js) ---------- */
 function clearQuery(){qpred=null;$('qs').value='';$('qmsg').textContent='';$('qans').hidden=true;}
 const qcache={};
-async function matchJSON(name){const k=MATCH+'/'+name;if(k in qcache)return qcache[k];
+async function matchJSON(name){const k=MATCH+'/'+name;if(k in qcache)return qcache[k];if(MATCH==='user')return null;
   try{const r=await fetch(`data/${MATCH}/${name}.json`);qcache[k]=r.ok?await r.json():null;}catch(e){qcache[k]=null;}return qcache[k];}
 async function askQuestion(text){
   const mid=MATCH,data={stats:MSTATS};

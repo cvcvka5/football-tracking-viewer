@@ -71,6 +71,14 @@
   }
   async function render() {
     if (!mid || !$("matchview").open) return;
+    if (mid === "user") {
+      for (const id of ["press", "missed", "netStats"]) $(id).innerHTML = "";
+      for (const id of ["missedText", "netStatsText"]) $(id).textContent = "";
+      $("tlText").textContent = "";
+      $("netText").textContent = "The match overview (timeline, passing network, pressing, missed passes) is built by the command-line pipeline, so it is not available for a game loaded in the browser. See the README.";
+      for (const id of ["tl", "net"]) { const c = $(id); c.width = 1; c.height = 1; c.style.height = "0"; }
+      return;
+    }
     try {
       tl = await get("timeline"); tlPlays = (await get("plays")).filter((p) => p.clock != null); drawTimeline();
       const net = await get("network"); drawNet(net);
