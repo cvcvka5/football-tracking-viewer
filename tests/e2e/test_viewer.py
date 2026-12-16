@@ -245,3 +245,22 @@ def test_match_overview_lists_open_passes(page, site):
     page.wait_for_selector("#missed tbody tr", timeout=10000)
     assert page.locator("#missed tbody tr").count() >= 5
     assert "Played" in page.inner_text("#missed")
+
+
+def test_model_lab_scores_passes_and_reacts_to_sliders(page, site):
+    ready(page, site + "/index.html")
+    page.evaluate("document.getElementById('lab').open = true")
+    page.wait_for_selector("#labTable tbody td", timeout=15000)
+    first = page.inner_text("#labTable")
+    assert "1517" in first and "ROC-AUC" in first
+    page.evaluate("const s=document.getElementById('sReact'); s.value=0; s.dispatchEvent(new Event('input'))")
+    page.wait_for_timeout(400)
+    assert page.inner_text("#labTable") != first
+
+
+def test_scoring_space_toggle_and_chart(page, site):
+    ready(page, site + "/index.html")
+    page.click("#tObso")
+    assert page.get_attribute("#tObso", "aria-pressed") == "true"
+    page.click("[data-chart=obso]")
+    assert page.get_attribute("[data-chart=obso]", "aria-pressed") == "true"

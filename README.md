@@ -34,6 +34,8 @@ Live demo: https://cvcvka5.github.io/football-tracking-viewer/
 | Charts | Penalty-box control, compactness, defensive line height, pressure, contestedness (entropy of the control model) and threat share, with event ticks. Click to jump or snap to an event. |
 | Player stats | Click a player for distance, top speed, sprints, metabolic load (kJ/kg, distance above 20 W/kg) and an acceleration-speed profile with a fitted line. The load and profile come from the pipeline, so matches loaded in the browser show the basic numbers only. |
 | Search | A rule-based query box: `counter attack shots`, `team b goals second half`, `passes <= 3 goals`. |
+| Scoring space | A simplified off-ball scoring opportunity layer and chart: attackers' control times xT times closeness to the ball. |
+| Model lab | Re-scores pitch control on 1,517 real passes in the browser (log-loss, Brier, ROC-AUC, reliability) with a reaction-time slider. It shows the model does not beat the base rate. |
 | Match overview | Pitch control across the whole match, a passing network per team, a counter-pressing table, a table of completed passes where a much better option was open, and network measures (betweenness, eigenvector centrality, clustering, algebraic connectivity). |
 | Nine matches | Metrica sample games 1 and 2 and seven Bundesliga matches from the DFL's open dataset, picked from a selector. |
 | Your data | Drop three CSV files in the page and they become a third match. |

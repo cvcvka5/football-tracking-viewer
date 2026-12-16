@@ -36,3 +36,12 @@ test("with an xT function the option score is P(control) times the xT gain", () 
   assert.ok(r.played.score > 0);
   assert.equal(r.played.out, 1);   // the opponent at x = 60 is gone past
 });
+
+test("obso is zero when attackers own nothing and falls with distance from the ball", () => {
+  const GX = 4, GY = 2, W = { fwd: new Float32Array(8).fill(0.1), back: new Float32Array(8) };
+  const none = T.obso(new Float32Array(8).fill(1), 0 === 0 ? 1 : 0, W, 52, 34, GX, GY, 105, 68, 20);
+  assert.equal(none.sum, 0);
+  const g = new Float32Array(8).fill(1);
+  const near = T.obso(g, 0, W, 90, 34, GX, GY, 105, 68, 20).sum, far = T.obso(g, 0, W, 0, 34, GX, GY, 105, 68, 20).sum;
+  assert.ok(near > far);
+});

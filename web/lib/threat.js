@@ -60,7 +60,24 @@
     return n;
   }
 
-  const api = { weights, xtAt, entropy, share, outplayed };
+  /* Off-ball scoring opportunity, simplified: for each cell, the attackers' control times the cell's xT times how
+     reachable it is from the ball, exp(-distance / tau). Returns the cell values and their sum. Not the published
+     OBSO (which uses a fitted transition model and a score model with ball-to-goal terms). */
+  function obso(g, atk, W, bx, by, GX, GY, PW, PH, tau) {
+    const v = new Float32Array(g.length);
+    let sum = 0;
+    for (let r = 0; r < GY; r++) {
+      const y = (r + 0.5) / GY * PH;
+      for (let c = 0; c < GX; c++) {
+        const i = r * GX + c, x = (c + 0.5) / GX * PW, pa = atk === 0 ? g[i] : 1 - g[i];
+        const o = pa * W.fwd[i] * Math.exp(-Math.hypot(x - bx, y - by) / tau);
+        v[i] = o; sum += o;
+      }
+    }
+    return { v, sum };
+  }
+
+  const api = { obso, weights, xtAt, entropy, share, outplayed };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Threat = api;
 })(typeof window !== "undefined" ? window : globalThis);

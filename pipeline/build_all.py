@@ -18,6 +18,7 @@ import network  # noqa: E402
 import pressing  # noqa: E402
 import timeline  # noqa: E402
 import missed  # noqa: E402
+import export_lab  # noqa: E402
 import xt as xtmod  # noqa: E402
 
 MATCHES = [("m1", "Sample Game 1", "Sample_Game_1"), ("m2", "Sample Game 2", "Sample_Game_2")]
@@ -47,6 +48,9 @@ def build_all(root: Path, out: Path, dfl_cache: Path | None = None) -> list[dict
     dirs = [g for _, _, g in games if g.is_dir()]
     if dfl_cache is not None and any(p.is_dir() for p in dfl_cache.glob("J03*")) or not xt_path.exists():
         xt_path.write_text(json.dumps(xtmod.fit(dirs), separators=(",", ":")) + "\n")
+    metrica = [g for _, _, g in games[:2] if g.is_dir()]
+    if len(metrica) == 2:
+        export_lab.export(metrica, out / "model-lab.json")
     for mid, name, game_dir in games:
         if not game_dir.is_dir():
             print(f"skip {name}: {game_dir} not found", file=sys.stderr)

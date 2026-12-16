@@ -38,7 +38,7 @@
     <canvas id="pitch" role="img" aria-label="Animated top-down pitch with player positions"></canvas>
     <div class="status" id="status" role="status"><span id="statusText">Loading match data…</span><button id="retry" hidden>Try again</button></div>
   </div>
-  <div class="row chartrow" role="group" aria-label="Chart"><button data-chart="box" aria-pressed="true">Penalty box</button><button data-chart="area" aria-pressed="false">Compactness</button><button data-chart="line" aria-pressed="false">Defensive line</button><button data-chart="press" aria-pressed="false">Pressure</button><button data-chart="entropy" aria-pressed="false">Contestedness</button><button data-chart="threat" aria-pressed="false">Threat share</button></div>
+  <div class="row chartrow" role="group" aria-label="Chart"><button data-chart="box" aria-pressed="true">Penalty box</button><button data-chart="area" aria-pressed="false">Compactness</button><button data-chart="line" aria-pressed="false">Defensive line</button><button data-chart="press" aria-pressed="false">Pressure</button><button data-chart="entropy" aria-pressed="false">Contestedness</button><button data-chart="threat" aria-pressed="false">Threat share</button><button data-chart="obso" aria-pressed="false">Scoring space</button></div>
   <div class="row" id="cams" role="group" aria-label="3D camera" hidden><button data-cam="tactical" aria-pressed="true">Tactical</button><button data-cam="broadcast" aria-pressed="false">Broadcast</button><button data-cam="follow" aria-pressed="false">Follow ball</button><span class="note">Drag to turn, scroll to zoom. Heights are for drawing only.</span></div>
   <canvas id="spark" role="img" aria-label="Chart over time. Click to jump to a moment or an event."></canvas>
 
@@ -54,6 +54,16 @@
     <table id="press" class="press"></table>
     <table id="missed" class="press"></table>
     <p id="missedText" class="note"></p>
+  </details>
+
+  <details id="lab" class="matchview">
+    <summary>Model lab: how well does pitch control predict real passes?</summary>
+    <p class="note">1,517 passes from the two Metrica games, each completed or intercepted. Move the reaction time to change the model and see the score. Player speed and sigma are left out on purpose: they only rescale the control value, and the logistic fit undoes any rescaling, so they cannot change the score here. Each point is the result of a logistic fit on one match, tested on the other.</p>
+    <div class="labrow"><label>Reaction time <output id="oReact"></output> s <input id="sReact" type="range" min="0" max="1.5" step="0.1" value="0.7"></label>
+        <button id="labReset">Reset to defaults</button></div>
+    <table id="labTable" class="press"></table>
+    <canvas id="labRel" role="img" aria-label="Reliability: predicted against observed completion rate"></canvas>
+    <p id="labText" class="note"></p>
   </details>
 
   <p id="pinfo" class="pinfo" hidden></p>
@@ -83,6 +93,7 @@
     <div class="grp" role="group" aria-label="Display options">
       <button id="tView" aria-pressed="false" title="See the play from a camera you can move. Player positions are real; players are drawn larger than life and the ball stays on the ground, since the data has no ball height.">3D view</button>
       <button id="tCtrl" aria-pressed="true">Pitch control</button>
+      <button id="tObso" aria-pressed="false" title="Where the attackers could score from: their control times the spot's expected threat, fading with distance from the ball. A simplified version of OBSO.">Scoring space</button>
       <button id="tOpt" aria-pressed="true" title="At each pass, compare it with the best open forward option. A rule of thumb: control of the spot times the gain in expected threat.">Pass options</button>
       <button id="tRuns" aria-pressed="true" title="Forward runs of attackers without the ball: at least 5 m/s for 1 s, 8 m gained. Solid: a run in behind the offside line.">Runs</button>
       <button id="tBall" aria-pressed="false" title="Let the ball's travel time matter. Experimental: see docs/model-fit.md">Ball-aware</button>
@@ -102,6 +113,8 @@
     <p>Pitch control is a simplified time-to-intercept model. Each player keeps moving for 0.7 s, then runs straight to a point at 5 m/s, and a team's arrival time is its fastest player's. The chance a team controls the point comes from the gap between the two arrival times. Strong colour means a clear advantage, no colour means it's contested. By default it ignores the ball; the Ball-aware button lets the ball's travel time matter. Neither version is clearly better at predicting real passes in these two matches (1,517 passes, see docs/model-fit.md), so treat it as a rough guide.</p>
     <p>A teammate counts as free when his team controls the ground he stands on with at least 60% probability, no defender is within 2.5 m of the straight pass line from the player on the ball, and the pass is under 35 m.</p>
     <p>Team shape (outfield players only): stretch is the mean distance from the team's centroid, length/width is depth towards goal over width, and the hull is the area of the convex polygon around them. Nearest-player space gives every grid cell to the closest player (a Voronoi split, on a grid) and is not pitch control: it ignores speed. The white patch is the cell of the player on the ball.</p>
+    <p>Scoring space (a simplified OBSO): for each cell, the attackers' pitch control times the cell's xT times exp(-distance from the ball / 20 m). It shows where a team could hurt the other if the ball got there. The published OBSO uses a fitted ball-movement model, so treat this as a sketch of the idea.</p>
+    <p>Signal handling, as coded: tracking is cut from 25 Hz to 12.5 Hz by keeping every second frame. In the viewer a player's velocity is his position change over two frames either side (a 0.32 s span), capped at 9 m/s. Whole-match stats use a 0.4 s window, drop speeds above 11 m/s as tracking glitches, and take a 0.5 s rolling median for top speed and sprints. Acceleration comes from that median speed over 0.4 s and is capped at 6 m/s2. The data does not say whether a ball position was measured or filled in, so none of this separates the two.</p>
     <p>Runs are forward sprints without the ball (at least 5 m/s for 1 s, 8 m gained, within 45 degrees of straight at goal). A solid arrow is a run from level with or behind the offside line to beyond it. "Open on arrival" is the attackers' pitch control where the run ended.</p>
     <p>Pass options compare each pass with the best open forward option at that moment. The value is the attackers' control of the spot times the gain in expected threat (xT, fitted on the nine matches here, so a rough surface). Defenders bypassed counts the opponents between the ball and the target. It is a rule of thumb, it ignores what happened next, and it is not a judgement of the passer.</p>
     <p>Contestedness is the average uncertainty of the control model across the pitch, in bits: high when most of the pitch could go either way. Threat share is the part of the total expected threat that the attackers' control covers.</p>
@@ -116,6 +129,8 @@
 <script src="lib/runs.js"></script>
 <script src="lib/query.js"></script>
 <script src="lib/ingest.js"></script>
+<script src="lib/modellab.js"></script>
+<script src="lab.js"></script>
 <script src="app.js"></script>
 <script src="view3d.js"></script>
 <script src="match.js"></script>
