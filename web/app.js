@@ -84,7 +84,7 @@ async function build(raw){
     const played=ps.findIndex(p=>p.team===atk&&p.num===e.to),r=PO.compare(pl,car,atk,played,null,XTF);
     passOpts.push({t:e.t,k:kk,car,played:r.played,best:r.best});
   }
-  const passes=events.filter(e=>e.type==='PASS'&&e.team===atk&&e.t<GOAL_AT).length;
+  const passes=events.filter(e=>e.type==='PASS'&&e.team===atk&&e.t<(raw.at??16)).length;
   return {raw,n,dt,ps,ball,ctrl:ctrlGrid,share,box,atk,player:raw.player,events,passes,passOpts,runs,press,carrier,freeAt,gk,own,area,line,ent,thr,ob};
 }
 function evText(e){

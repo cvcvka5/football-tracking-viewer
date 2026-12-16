@@ -52,7 +52,7 @@ def og_image(png: bytes, out: Path) -> None:
 def share_page(meta: dict, base: str, out: Path) -> None:
     side = "A" if meta["team"] == "Home" else "B"
     title = f"{meta['label'].title()} · Team {side} #{meta['player']} · {meta['clock_text']} · {meta['match_name']}"
-    desc = "Watch the 16 seconds before it with all 22 players, pitch control and free-player markers."
+    desc = f"Watch the {round(meta.get('at', 16))} seconds before it with all 22 players, pitch control and free-player markers."
     url = f"{base}/#m={meta['match']}&p={meta['id']}"
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">

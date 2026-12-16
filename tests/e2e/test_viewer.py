@@ -333,3 +333,12 @@ def test_moving_from_a_cut_play_to_a_full_one_resets_the_event_time(page, site):
     page.evaluate("load(PLAYS.findIndex(p => p.id === 'g02'))")
     page.wait_for_function("P.raw.id === 'g02'")
     assert page.evaluate("GOAL_AT") == page.evaluate("P.raw.at") == 16
+
+
+def test_pass_count_uses_each_plays_own_event_time(page, site):
+    count = "P.raw.events.filter(e => e[2] === 'PASS' && e[1] === P.raw.team && e[0] < (P.raw.at ?? 16)).length"
+    ready(page, site + "/index.html#m=m1&p=g01")          # cut play first
+    assert page.evaluate("P.passes") == page.evaluate(count)
+    page.evaluate("load(PLAYS.findIndex(p => p.id === 'g02'))")
+    page.wait_for_function("P.raw.id === 'g02'")
+    assert page.evaluate("P.passes") == page.evaluate(count)

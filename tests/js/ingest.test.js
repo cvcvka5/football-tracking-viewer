@@ -2,7 +2,7 @@ const test = require("node:test"), assert = require("node:assert");
 const I = require("../../web/lib/ingest.js");
 
 /* A tiny game in Metrica's layout: 3 players per team + ball, 25 Hz, 40 s. Home attacks +x in period 1. */
-function tracking(team, frames = 1000, ballFrom = 0) {   // ball columns empty before ballFrom seconds
+function tracking(team, frames = 1000, ballFrom = 0, holesUntil = 0) {   // ball empty before ballFrom s, and 2 of every 3 sampled frames before holesUntil s
   const names = ["Player1", "Player2", "Player3"];
   const l0 = ",,," + (team + ",,").repeat(3) + ",";
   const l1 = ",,,1,,2,,3,,,";
@@ -10,7 +10,7 @@ function tracking(team, frames = 1000, ballFrom = 0) {   // ball columns empty b
   const rows = [];
   for (let f = 0; f < frames; f++) {
     const t = ((f + 1) / 25).toFixed(2), x = (0.2 + 0.6 * f / frames).toFixed(4);
-    const ball = (f + 1) / 25 < ballFrom ? "," : `${x},0.5`;
+    const ball = (f + 1) / 25 < ballFrom || ((f >> 1) % 3 !== 0 && (f + 1) / 25 < holesUntil) ? "," : `${x},0.5`;
     rows.push(`1,${f + 1},${t},${x},0.5,${x},0.4,${x},0.6,${ball},`);
   }
   return [l0, l1, l2, ...rows].join("\n");
@@ -65,4 +65,11 @@ test("clear errors for the wrong layout", () => {
 test("quoted subtypes with commas still parse", () => {
   const ev = I.parseEvents(EV + '\nHome,SHOT,"OFF, TARGET",1,360,35,365,35.2,Player1,,0.9,0.5,1,0.5');
   assert.equal(ev[ev.length - 1].sub, "OFF, TARGET");
+});
+
+test("a play whose ball flickers without one long gap is still skipped", () => {
+  const h = I.parseTracking(tracking("Home", 1000, 0, 29)), a = I.parseTracking(tracking("Away", 1000, 0, 29));
+  const { plays, skipped } = I.buildPlays(h, a, I.parseEvents(EV));
+  assert.deepEqual(plays.map((p) => p.id), ["s01"]);
+  assert.deepEqual(skipped.map((s) => s.kind), ["box", "goal"]);
 });

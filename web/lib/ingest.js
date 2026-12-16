@@ -334,8 +334,9 @@
     let gaps = 0;
     for (const i of idx) if (Number.isNaN(ball[2 * i])) gaps++;
     if (gaps > MAX_BALL_GAPS) {
-      const k = ballStart(idx.map((i) => Number.isNaN(ball[2 * i])), idx.map((i) => home.time[i] - spec.t));
-      if (k === null) return null;
+      const missing = idx.map((i) => Number.isNaN(ball[2 * i]));
+      const k = ballStart(missing, idx.map((i) => home.time[i] - spec.t));
+      if (k === null || missing.slice(k).filter(Boolean).length > MAX_BALL_GAPS) return null;
       idx = idx.slice(k);
       t0 = home.time[idx[0]];
     }

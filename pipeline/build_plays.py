@@ -191,7 +191,7 @@ def build_play(spec: dict, time_s, home, away, events: pd.DataFrame, dirs) -> di
     ball = home["Ball"][idx]
     if np.isnan(ball[:, 0]).sum() > MAX_BALL_GAPS:
         k = ball_start(np.isnan(ball[:, 0]), time_s[idx] - spec["t"])
-        if k is None:
+        if k is None or np.isnan(ball[k:, 0]).sum() > MAX_BALL_GAPS:
             return None
         idx, ball = idx[k:], ball[k:]
         t0 = float(time_s[idx[0]])

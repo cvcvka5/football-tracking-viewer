@@ -130,11 +130,12 @@ def test_ball_start_ignores_short_gaps():
     assert bp.ball_start((REL > -10) & (REL < -9.2), REL) == 0   # 0.8 s, under BALL_GAP_S
 
 
-def _synthetic_play(ball_from: float):
+def _synthetic_play(ball_from: float, holes_until: float = 0):
     time_s = np.arange(1, 1001) / 25
     xy = np.column_stack([np.linspace(0.2, 0.8, 1000), np.full(1000, 0.5)])
     ball = xy.copy()
     ball[time_s < ball_from] = np.nan
+    ball[((np.arange(1000) // 2) % 3 != 0) & (time_s < holes_until)] = np.nan   # 2 of every 3 sampled frames
     spec = dict(kind="goal", team="Home", period=1, t=30.0, player="1", subtype="")
     return bp.build_play(spec, time_s, {"Ball": ball, "Player1": xy}, {"Player12": xy},
                          events([]), {("Home", 1): True})
@@ -164,3 +165,7 @@ def test_features_only_count_events_before_a_trimmed_anchor():
 
 def test_index_keeps_the_anchor_time():
     assert "at" in bp.INDEX_KEYS
+
+
+def test_build_play_still_skips_a_play_whose_ball_flickers_without_one_long_gap():
+    assert _synthetic_play(ball_from=0, holes_until=29) is None   # ~125 frames missing, never more than 2 in a row

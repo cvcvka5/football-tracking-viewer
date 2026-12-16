@@ -93,7 +93,7 @@ def main() -> None:
 
         # 2. the other match and the ball-aware variant, still images
         if want("stills"):
-            pg = page("#m=m1&p=g01")
+            pg = page("#m=m1&p=g02")   # the 60:00 goal (g01 is now the 1:32 goal, which starts late)
             at(pg, 13)
             (img / "match1.png").write_bytes(pitch_shot(pg))
             toggles(pg, tBall=True)
