@@ -1,0 +1,50 @@
+name: Tests
+
+# Runs on every pull request, including ones from forks. Deploying stays in pages.yml.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt pytest
+      - run: pytest -q --ignore=tests/e2e
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt pytest playwright Pillow
+      - run: playwright install --with-deps chromium
+      - name: Build play data
+        run: python pipeline/build_all.py
+      - name: Browser loader gives the same plays as the Python pipeline
+        run: |
+          node tests/js/ingest.parity.js .cache/metrica-sample-data/data/Sample_Game_1 web/data/m1
+          node tests/js/ingest.parity.js .cache/metrica-sample-data/data/Sample_Game_2 web/data/m2
+      - name: End-to-end tests
+        run: pytest -q tests/e2e
