@@ -131,7 +131,7 @@ def test_switching_match_loads_that_matchs_plays(page, site):
     ready(page, site + "/index.html")
     page.select_option("#match", "m1")
     page.wait_for_function("location.hash.includes('m=m1') && P && P.raw.team !== undefined && P === cache[PLAYS[cur].id]")
-    assert page.locator("#kinds button").first.inner_text().startswith("Goals (2)")
+    assert page.locator("#kinds button").first.inner_text().startswith("Goals (3)")   # the 1:32 goal is back since plays are cut, not dropped
     assert "m=m1" in page.evaluate("location.hash")
 
 
@@ -312,3 +312,33 @@ def test_a_loaded_game_survives_the_overview_and_questions(page, site):
     page.press("#qs", "Enter")
     page.wait_for_selector("#qans h3", timeout=10000)
     page.wait_for_timeout(500)
+
+
+def test_a_cut_play_puts_the_event_at_its_own_time(page, site):
+    ready(page, site + "/index.html#m=m1&p=g01")
+    at = page.evaluate("P.raw.at")
+    assert 5 <= at < 16                                   # the 1:32 goal, whose ball data starts late
+    assert page.evaluate("GOAL_AT") == at
+    assert page.evaluate("P.raw.dur") == round(at + 3, 2)
+
+
+def test_plays_without_an_event_time_keep_it_at_16_seconds(page, site):
+    ready(page, site + "/index.html#m=d1&p=g01")          # committed DFL data, built before "at" existed
+    assert page.evaluate("P.raw.at") is None
+    assert page.evaluate("GOAL_AT") == 16
+
+
+def test_moving_from_a_cut_play_to_a_full_one_resets_the_event_time(page, site):
+    ready(page, site + "/index.html#m=m1&p=g01")
+    page.evaluate("load(PLAYS.findIndex(p => p.id === 'g02'))")
+    page.wait_for_function("P.raw.id === 'g02'")
+    assert page.evaluate("GOAL_AT") == page.evaluate("P.raw.at") == 16
+
+
+def test_pass_count_uses_each_plays_own_event_time(page, site):
+    count = "P.raw.events.filter(e => e[2] === 'PASS' && e[1] === P.raw.team && e[0] < (P.raw.at ?? 16)).length"
+    ready(page, site + "/index.html#m=m1&p=g01")          # cut play first
+    assert page.evaluate("P.passes") == page.evaluate(count)
+    page.evaluate("load(PLAYS.findIndex(p => p.id === 'g02'))")
+    page.wait_for_function("P.raw.id === 'g02'")
+    assert page.evaluate("P.passes") == page.evaluate(count)

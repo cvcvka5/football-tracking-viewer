@@ -19,7 +19,7 @@ const close = (a, b, tol, what) => { if (a === null || b === null) assert.strict
 let worst = 0;
 for (const p of plays) {
   const q = JSON.parse(fs.readFileSync(path.join(built, "plays", p.id + ".json"), "utf8"));
-  for (const k of ["kind", "team", "period", "player", "subtype", "label", "flip", "clock", "n"]) assert.strictEqual(p[k], q[k], `${p.id}.${k}`);
+  for (const k of ["kind", "team", "period", "player", "subtype", "label", "flip", "clock", "at", "n"]) assert.strictEqual(p[k], q[k], `${p.id}.${k}`);
   assert.ok(Math.abs(p.dur - q.dur) < 1e-9);
   assert.deepStrictEqual(p.feat, q.feat, p.id + ".feat");
   assert.deepStrictEqual(p.events, q.events, p.id + ".events");

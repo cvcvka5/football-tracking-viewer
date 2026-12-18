@@ -30,6 +30,8 @@ GAME = "Sample_Game_2"
 PRE_S, POST_S = 16.0, 3.0   # seconds before / after the anchor event
 STEP = 2                    # keep every 2nd frame: 25 Hz -> 12.5 Hz
 MAX_BALL_GAPS = 100         # skip plays where the ball is missing for too long (e.g. free kicks)
+MIN_PRE_S = 5.0             # ...unless cutting the start leaves at least this much before the event
+BALL_GAP_S = 1.0            # a ball gap this long before the event is where such a play gets cut
 BOX_X, BOX_HALF_Y = 16.5 / 105, 20.16 / 68   # penalty box in 0..1 pitch coordinates
 ATTACK_THIRD = 0.4          # a turnover counts when won within this fraction of the pitch from the goal attacked
 BOX_GAP_S, TURN_GAP_S = 20.0, 15.0
@@ -164,6 +166,23 @@ def select_plays(events: pd.DataFrame, dirs: dict[tuple[str, int], bool]) -> lis
     return specs
 
 
+def ball_start(missing: np.ndarray, rel_t: np.ndarray) -> int | None:
+    """First sampled frame to keep: the one after the last long ball gap before the event (0 if none).
+    None if the ball is missing at the event or fewer than MIN_PRE_S seconds would remain."""
+    long_run = int(np.ceil(BALL_GAP_S * 25 / STEP))
+    start, run, last = 0, 0, None
+    for k in range(len(rel_t)):
+        if rel_t[k] > 0:
+            break
+        run = run + 1 if missing[k] else 0
+        if run >= long_run:
+            start = k + 1
+        last = k
+    if last is None or missing[last] or start > last or -rel_t[start] < MIN_PRE_S:
+        return None
+    return start
+
+
 def build_play(spec: dict, time_s, home, away, events: pd.DataFrame, dirs) -> dict | None:
     t0, t1 = spec["t"] - PRE_S, spec["t"] + POST_S
     idx = np.where((time_s >= t0) & (time_s <= t1))[0][::STEP]
@@ -171,7 +190,11 @@ def build_play(spec: dict, time_s, home, away, events: pd.DataFrame, dirs) -> di
         return None
     ball = home["Ball"][idx]
     if np.isnan(ball[:, 0]).sum() > MAX_BALL_GAPS:
-        return None
+        k = ball_start(np.isnan(ball[:, 0]), time_s[idx] - spec["t"])
+        if k is None or np.isnan(ball[k:, 0]).sum() > MAX_BALL_GAPS:
+            return None
+        idx, ball = idx[k:], ball[k:]
+        t0 = float(time_s[idx[0]])
     window = events[
         (events["Start Time [s]"] >= t0) & (events["Start Time [s]"] <= t1)
         & events.Type.isin(["PASS", "SHOT", "RECOVERY", "BALL LOST", "CHALLENGE", "SET PIECE"])
@@ -181,6 +204,7 @@ def build_play(spec: dict, time_s, home, away, events: pd.DataFrame, dirs) -> di
         "flip": not dirs[(spec["team"], spec["period"])],   # the page wants the focus team to attack towards +x
         "label": LABELS[spec["kind"]],
         "clock": round(spec["t"]),
+        "at": round(spec["t"] - t0, 2),
         "dur": round(t1 - t0, 2),
         "n": len(idx),
         "home": pack_players(home, idx),
@@ -195,8 +219,8 @@ def build_play(spec: dict, time_s, home, away, events: pd.DataFrame, dirs) -> di
 
 
 def features(play: dict) -> dict:
-    """Facts about the 16 s before the anchor, for the search box. Event times are relative to the window start."""
-    team, anchor = play["team"], PRE_S
+    """Facts about the seconds before the anchor, for the search box. Event times are relative to the window start."""
+    team, anchor = play["team"], play.get("at", PRE_S)
     before = [e for e in play["events"] if e[0] < anchor - 0.05]
     mine = [e for e in before if e[1] == team]
     recovery = [e[0] for e in mine if e[2] == "RECOVERY"]
@@ -227,7 +251,7 @@ def build_plays(game_dir: Path) -> list[dict]:
     return plays
 
 
-INDEX_KEYS = ("id", "kind", "team", "period", "clock", "player", "subtype", "label", "feat")
+INDEX_KEYS = ("id", "kind", "team", "period", "clock", "at", "player", "subtype", "label", "feat")
 
 
 def write_json(plays: list[dict], out: Path) -> None:
